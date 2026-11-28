@@ -1915,9 +1915,41 @@ check(_bdm.title_case("WENDY'S NODAK EV") == "Wendy's Nodak Ev" and _bdm.title_c
       and _bdm.display_name("Barstow, CA - 1503 East Main Street - Tesla Supercharger", "Tesla Supercharger", False) == "Barstow, CA - 1503 East Main Street"
       and _bdm.display_name("Las Vegas, NV - Las Vegas Boulevard South - Tesla Supercharg", "Tesla Supercharger", True) == "Las Vegas, NV - Las Vegas Boulevard South"
       and _bdm.display_name("Lewis & Clark Community College - Weber Workforce Parking Lo", "ChargePoint", True) == "Lewis & Clark Community College - Weber Workforce Parking\u2026"
-      and 's["name"] = display_name(s["name"], s.get("net"), s.pop("_cut", False))' in open(os.path.join(HERE, "data", "build_data.py")).read()
+      and re.search(r'(?m)^\s+s\["name"\] = ungeneric\(display_name\(s\["name"\], s\.get\("net"\), s\.pop\("_cut", False\)\),', open(os.path.join(HERE, "data", "build_data.py")).read())
       and '"name": s.get("station_name", "").strip()[:120],' in open(os.path.join(HERE, "data", "fetch_chargers.py")).read(),
       "station names: title case after an apostrophe, the Tesla tail or the mid-word cut is back in the data build (UI-36)")
+# First-run 2026-11-28: the unit-code strip took the number off names where the number IS the
+# name. The first stop a Santa Monica user saw was "Lot" (AFDC "Lot 27"); "Phillips 66" read
+# "Phillips". After de-duplication only, from each kept listing's own AFDC name; a number that
+# counts the listings of one place ("AMHERST PUBLIC LOT 1" / "2", 9 m apart) stays off.
+_GEN1 = {"lot", "site", "group", "point", "building", "bldg", "bay", "garage", "parking", "level", "station", "store",
+         "city", "west", "east", "north", "south", "guest", "dealership", "outside", "front", "public", "customer",
+         "service", "sales", "unit", "charger", "chargers", "charging", "visitorcenter", "main", "plaza", "deck",
+         "structure", "phillips", "super", "motel"}
+_bad1 = [n for n in _nm if n.lower() in _GEN1]
+_byid = {x["id"]: x.get("name") for x in D["sites"]}
+check(not _bad1 and _byid.get(228339) == "Lot 27" and sum(n == "Phillips 66" for n in _nm) >= 2
+      and sum(n.startswith("City of Los Angeles Lot ") for n in _nm) >= 5,
+      f"one-word generic station names are back in the data: {_bad1[:5]} (first-run 2026-11-28)")
+_bsrc = open(os.path.join(HERE, "data", "build_data.py")).read()
+_s1 = {"_raw": "AMHERST PUBLIC LOT 1", "lat": 42.37715, "lon": -72.52161}
+_s2 = {"_raw": "AMHERST PUBLIC LOT 2", "lat": 42.37715, "lon": -72.52149}
+_s3 = {"_raw": "Lot 27", "lat": 34.01764, "lon": -118.49514}
+_s4 = {"_raw": "Lot 29", "lat": 34.01374, "lon": -118.49076}
+_bdm.mark_counted([_s1, _s2, _s3, _s4])
+check(_bdm.ungeneric("Lot", "Lot 27") == "Lot 27" and _bdm.ungeneric("BAY", "BAY 13 CHARGER CPE250") == "Bay 13"
+      and _bdm.ungeneric("Phillips", "Phillips 66") == "Phillips 66" and _bdm.ungeneric("Super", "Super 8") == "Super 8"
+      and _bdm.ungeneric("City of Los Angeles Lot", "City of Los Angeles Lot 702") == "City of Los Angeles Lot 702"
+      and _bdm.ungeneric("Flying J", "Flying J 639") == "Flying J"
+      and _bdm.ungeneric("Ohio State Unv Car Level", "OHIO STATE UNV CAR LEVEL 3") == "Ohio State Unv Car Level"
+      and _bdm.ungeneric("GUEST", "GUEST CHARGER CPE250 DCFC", "343 Harding Pl", "Nashville") == "343 Harding Pl"
+      and _bdm.ungeneric("CITY", "CITY STATION 1", "", "Nelsonville") == "Charger \u00b7 Nelsonville"
+      and _bdm.ungeneric("Amherst Public Lot", "AMHERST PUBLIC LOT 1", counted=True) == "Amherst Public Lot"
+      and _s1.get("_cnt") and _s2.get("_cnt") and not _s3.get("_cnt") and not _s4.get("_cnt")
+      and re.search(r'(?m)^    mark_counted\(kept\)$', _bsrc) and re.search(r'(?m)^\s+s\["_raw"\] = s\.get\("name"\) or ""$', _bsrc)
+      and 's.pop("_raw", ""), s.get("street"), s.get("city"), s.pop("_cnt", False))' in _bsrc
+      and "_raw" not in D["sites"][0] and "_cnt" not in D["sites"][0],
+      "ungeneric()/mark_counted() in the data build: a generic name, its number or the counted-number rule is wrong (first-run 2026-11-28)")
 # Guide pages (batch B): one theme-color the head script sets with the theme (UI-37); a footer
 # link row apart from the credits (UI-38); "I-95" kept whole and no "…." (UI-39); one action on
 # the guides home (UI-42). Checked on the generated pages, not only in build.py.

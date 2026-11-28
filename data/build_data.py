@@ -149,6 +149,64 @@ def display_name(n, net, cut):
         n = n[:NAME_MAX].rsplit(' ', 1)[0].rstrip(' -–—,·(') + '…'
     return n
 
+# What a name means once its trailing number is gone (first-run 2026-11-28). The unit-code strip
+# above runs before de-duplication and must stay as it is, but it also took the number off names
+# where the number IS the name: the first stop a Santa Monica user saw was "Lot" (AFDC "Lot 27"),
+# then "Site", "Group", "Point", "Building"; "Phillips 66" read "Phillips", "Super 8" "Super".
+# Restored only for display, after de-duplication, from each kept listing's own AFDC name.
+_NUM_NOUN = {"lot", "site", "group", "point", "building", "bldg", "bay", "garage", "hwy", "highway",
+             "route", "exit"}
+_NUM_NOUN_ANY = {"lot", "hwy", "highway", "route", "exit", "building", "bldg"}   # also ending a longer name
+_BRAND_NUM = {"phillips": "66", "super": "8", "motel": "6"}
+# One-word leftovers that name nothing ("CITY STATION 1", "WEST WEST 1", "GUEST CHARGER CPE250 DCFC",
+# "DEALERSHIP DC FAST CHARGER", "OUTSIDE 1 HYLVL3INV"): the street says more.
+_GENERIC_WORD = {"lot", "site", "group", "point", "building", "bldg", "bay", "garage", "parking",
+                 "level", "station", "store", "city", "west", "east", "north", "south", "guest",
+                 "dealership", "outside", "front", "public", "customer", "service", "sales", "unit",
+                 "charger", "chargers", "charging", "visitorcenter", "main", "plaza", "deck", "structure"}
+
+
+_NUM_RE = _re.compile(r'\b(%s)\s*#?\s*(\d{1,5}[A-Za-z]?)\b' % "|".join(sorted(_NUM_NOUN | _NUM_NOUN_ANY)), _re.I)
+
+
+def mark_counted(sites, radius=200):
+    """A number that only counts the listings of one place is not a name: "AMHERST PUBLIC LOT 1"
+    and "... LOT 2" 9 m apart, "BERKELEY TOB GLASS BLDG #1" / "#2", "West Valley College - Parking
+    Lot 4" / "5" 196 m apart (merged by the same-name pass, whose radius this is). Flags "_cnt" on
+    a listing whose last numbered noun has a twin with another number within the radius."""
+    keyed = {}
+    for s in sites:
+        r = _re.sub(r'\s+', ' ', s.get("_raw") or "")
+        m = list(_NUM_RE.finditer(r))
+        if m:
+            k = (r[:m[-1].start(2)] + "#" + r[m[-1].end(2):]).lower()
+            keyed.setdefault(k, []).append((s, m[-1].group(2).upper()))
+    for g in keyed.values():
+        for i, (s, a) in enumerate(g):
+            for t, b in g[i + 1:]:
+                if a != b and hav(s["lat"], s["lon"], t["lat"], t["lon"]) <= radius:
+                    s["_cnt"] = t["_cnt"] = True
+
+
+def ungeneric(n, raw, street="", city="", counted=False):
+    """Give back a number the unit-code strip took when the number is the name, else replace a
+    one-word generic leftover with the street (as the short-name fallback in clean() does)."""
+    w = n.split()
+    if not w:
+        return n
+    last = w[-1].lower()
+    r = _re.sub(r'\s+', ' ', raw or '')
+    if last in _BRAND_NUM and _re.search(r'\b%s\s+%s\b' % (last, _BRAND_NUM[last]), r, _re.I):
+        return n + " " + _BRAND_NUM[last]
+    if not counted and last in (_NUM_NOUN if len(w) == 1 else _NUM_NOUN_ANY):
+        m = [x for x in _NUM_RE.finditer(r) if x.group(1).lower() == last]
+        if m:
+            return (title_case(n) if n.isupper() else n) + " " + m[-1].group(2).upper()   # "BAY" -> "Bay 13"
+    if len(w) == 1 and last in _GENERIC_WORD:
+        return (street or "").strip() or f"Charger · {city or ''}".strip(" ·")
+    return n
+
+
 _KEEP_UPPER = {"N", "S", "E", "W", "NE", "NW", "SE", "SW", "US", "SR", "FM", "CR", "PO", "II", "III", "IV"}
 
 def unshout(t):
@@ -204,6 +262,7 @@ def clean(sites):
         # tidy the name BEFORE de-duplicating: "PIE AE AUSTIN HS DCFC1" and "...DCFC2" are the
         # same site, and only look identical once the trailing cabinet code is stripped
         s["_cut"] = len((s.get("name") or "").strip()) == OLD_CUT
+        s["_raw"] = s.get("name") or ""
         pn = pretty_name(s.get("name", ""))
         if pn != s.get("name"):
             s["name"] = pn; stats["renamed"] += 1
@@ -217,6 +276,8 @@ def clean(sites):
             s["name"] = alt.strip() or f"Charger · {s.get('city','')}".strip(" ·")
             stats["unnamed"] += 1
         kept.append(s)
+
+    mark_counted(kept)
 
     # de-duplicate in two passes:
     #   1. identical coordinates (~11 m)
@@ -261,7 +322,8 @@ def clean(sites):
 
     deduped, stats["ports"] = merge_ports(deduped)
     for s in deduped:
-        s["name"] = display_name(s["name"], s.get("net"), s.pop("_cut", False))
+        s["name"] = ungeneric(display_name(s["name"], s.get("net"), s.pop("_cut", False)),
+                              s.pop("_raw", ""), s.get("street"), s.get("city"), s.pop("_cnt", False))
 
     for s in deduped:
         if DEALER_RE.search(s["name"]):
