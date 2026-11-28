@@ -1738,7 +1738,7 @@ console.log(f.length ? f.join("\n") : "OK");"""], capture_output=True, text=True
     check(_r7.stdout.strip() == "OK", "the night departure rule is wrong:\n  " + (_r7.stdout + _r7.stderr).strip()[:300])
 check("return nightNow(first) ? morningOf(first) : null;" in _html
       and "const now = Date.now(), L = first ? leaveOf(first) : null;" in _html
-      and "(night || leavePick === 'm' ? `<option value=\"m\"${morning ? ' selected' : ''}>${morningLabel(first)}</option>` : '') +" in _html
+      and "(night || leavePick === 'm' ? `<option value=\"m\"${morning ? ' selected' : ''}>morning</option>` : '') +" in _html
       and _live("else if (q.get('leave') === 'now') leavePick = 'now';   // a link's leaving time beats the night default"),
       "a drive planned at night leaves 'now' again (the default must be 8 am the coming morning, now one tap away)")
 # The welcome card's night default is the same "m", named "morning" beside its day picker: "this

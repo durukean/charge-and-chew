@@ -132,17 +132,20 @@ const CASES = [
      is "next day". A drive that is over by 11 pm stays "now"; daytime is unchanged; a link's
      leaving time always wins. `null` leaves the picker alone; `at` is the phone's clock. */
   ['Los Angeles, CA', 'Las Vegas, NV', null, 'America/Los_Angeles', [
-    r => r.sel === 'm' && r.mlabel === 'tomorrow 8:00 am' ? '' : `picker "${r.sel}" / "${r.mlabel}" at 10:30 pm (want tomorrow 8:00 am)`,
+    r => r.sel === 'm' && r.mlabel === 'morning' && r.dayText === 'Tomorrow' ? '' : `picker "${r.dayText}" / "${r.sel}" / "${r.mlabel}" at 10:30 pm (want Tomorrow, morning)`,
+    // "Tomorrow" + "tomorrow 8:00 am" put the time on a line of its own at 375 px (first-run 2026-11-28).
+    r => r.blOne ? '' : `the leaving day and time are not on one line at ${r.vw} px`,
     r => r.stops.length && r.stops.every(s => mins(s.clock) >= 480 && mins(s.clock) < 14 * 60) ? '' : `clocks ${r.stops.map(s => s.clock)} (want from 8 am)`,
     r => !/day/.test(r.arrive) && mins(r.arrive) > 11 * 60 && mins(r.arrive) < 14 * 60 ? '' : `arrive "${r.arrive}" (want ~12:30 pm, same day)`,
     r => r.rows.every(x => x !== 'day') ? '' : 'a day mark on a morning drive',
     r => !/[?&]leave=/.test(r.url) ? '' : `the night default went into the link: ${r.url}`,
     r => r.opts === 26 && r.first === '' ? '' : `${r.opts} options, first "${r.first}" (want now first, then the morning, then 24 hours)`],
-    { at: '2026-11-11T22:30:00-08:00' }],
+    { at: '2026-11-11T22:30:00-08:00', phone: 375 }],
   ['Los Angeles, CA', 'Las Vegas, NV', null, 'America/Los_Angeles', [
-    r => r.sel === 'm' && r.mlabel === 'this morning 8:00 am' ? '' : `picker "${r.sel}" / "${r.mlabel}" at 1:30 am (want this morning 8:00 am)`,
+    r => r.sel === 'm' && r.mlabel === 'morning' && r.dayText === 'Today' ? '' : `picker "${r.dayText}" / "${r.sel}" / "${r.mlabel}" at 1:30 am (want Today, morning)`,
+    r => r.blOne ? '' : `the leaving day and time are not on one line at ${r.vw} px`,
     r => r.stops.every(s => mins(s.clock) >= 480) && !/day/.test(r.arrive) ? '' : `clocks ${r.stops.map(s => s.clock)} / arrive ${r.arrive}`],
-    { at: '2026-11-12T01:30:00-08:00' }],
+    { at: '2026-11-12T01:30:00-08:00', phone: 320 }],
   // Chicago -> New York planned at 9 pm on a California phone is 11 pm in Chicago: night there.
   ['Chicago, IL', 'New York, NY', null, 'America/Los_Angeles', [
     r => r.sel === 'm' ? '' : `picker "${r.sel}" (want the morning: it is 11 pm where the drive starts)`,
@@ -236,7 +239,7 @@ const CASES = [
     r => r.review && r.review.rate === 'https://apps.apple.com/app/id6809134093?action=write-review' && r.review.rateShown ? '' : `Rate the app ${JSON.stringify(r.review)}`],
     { native: true, review: true }],
   ['Los Angeles, CA', 'Las Vegas, NV', 'now', 'America/Los_Angeles', [
-    r => r.sel === '' && r.mlabel === 'tomorrow 8:00 am' ? '' : `picker "${r.sel}" for ?leave=now at night (want now, the morning one tap away)`],
+    r => r.sel === '' && r.mlabel === 'morning' ? '' : `picker "${r.sel}" / "${r.mlabel}" for ?leave=now at night (want now, the morning one tap away)`],
     { at: '2026-11-11T22:30:00-08:00', link: true }],
   /* A drive from "Your location" keeps the spot out of the address bar: from=me, which plans
      from wherever you are when the page opens (here: located in LA). A link you send still
@@ -345,6 +348,9 @@ const READ = `(() => {
     url: location.search, sum: (document.querySelector('#routeInfo .sum b') || {}).textContent || '', sel: document.getElementById('leaveSel').value, opts: document.getElementById('leaveSel').options.length,
     first: document.getElementById('leaveSel').options[0].value,
     mlabel: (document.querySelector('#leaveSel option[value="m"]') || {}).textContent || '',
+    // The label, the day and the time on one line (the arrival may wrap under them).
+    blOne: (() => { const bl = card.querySelector('.bleave .bl'); return !!bl && new Set([...bl.children].map(e => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2))).size === 1; })(),
+    vw: innerWidth,
     // "1,018 mi · 15h 02m": the drive in minutes, and minutes per mile
     ...(() => { const t = (document.querySelector('#routeInfo .sum i') || {}).textContent || '';
       const mi = +((t.match(/([\\d,]+) mi/) || [])[1] || '0').replace(/,/g, '');
@@ -488,6 +494,11 @@ async function main() {
       await send('Page.enable'); await send('Runtime.enable');
       await send('Emulation.setTimezoneOverride', { timezoneId: tz });
       await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+      // A phone: its width and touch (44 px pickers, 16 px text).
+      if (opt && opt.phone) {
+        await send('Emulation.setDeviceMetricsOverride', { width: opt.phone, height: 812, deviceScaleFactor: 2, mobile: true });
+        await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      }
       if (opt && opt.me) {
         await B.send('Browser.grantPermissions', { permissions: ['geolocation'] });
         await send('Emulation.setGeolocationOverride', { latitude: opt.me[0], longitude: opt.me[1], accuracy: 30 });

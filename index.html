@@ -741,6 +741,10 @@ html.native .splash-mark svg{width:96px;height:96px}
 .bleave{flex-wrap:wrap;row-gap:4px}
 .bshut{margin:0 0 8px;padding:8px 10px;border-radius:10px;background:var(--warn-bg);color:var(--warn);font-size:var(--fs-s);line-height:1.4}
 .bleave .bl{display:flex;align-items:center;flex-wrap:wrap;gap:4px 0}
+/* A select is as wide as its longest option (136 px for the day), so at 320 px "Leaving",
+   "Tomorrow" and "morning" were 16 px too wide and the time dropped to a line of its own. Below
+   350 px the two pickers shrink toward the text they show instead (first-run 2026-11-28). */
+@media(max-width:350px){.bleave .bl{flex-wrap:nowrap;min-width:0}.bleave .bl select{min-width:0;flex:0 1 auto;padding-left:6px;padding-right:2px}}
 /* Add to calendar: under the plan, and on the card of a stop that is on it. */
 .bcal{margin-top:2px;padding:10px 0 6px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px}
 .bcal .calbtn{flex:1 1 auto;justify-content:center}   /* side by side; stacked, each the full width */
@@ -6972,8 +6976,6 @@ function localAt(ms, tz) {
     dn, wd: L.getUTCDay() };
 }
 const hhmm = min => String(Math.floor(min / 60)).padStart(2, '0') + String(min % 60).padStart(2, '0');
-// "tomorrow 8:00 am" in the evening; after midnight the same morning is "this morning".
-const morningLabel = first => (morningOf(first)[1] ? 'tomorrow ' : 'this morning ') + clockLabel(MORNING);
 function clockLabel(min) {
   const m = ((Math.round(min / 5) * 5) % 1440 + 1440) % 1440, h = Math.floor(m / 60);
   return `${(h % 12) || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
@@ -7373,11 +7375,14 @@ function breaksCard(vis) {
      overnight drive. A shared link's 7:30 is kept as it is. */
   const hours = Array.from({ length: 24 }, (_, i) => i * 60);
   if (typeof leavePick === 'number' && leavePick % 60) { hours.push(leavePick); hours.sort((a, b) => a - b); }
-  /* At night the default is the coming morning: its own option, named for what it is, right
-     under "now" (one tap back to tonight). The plain hours are today's, as before. */
+  /* At night the default is the coming morning: its own option, right under "now" (one tap back
+     to tonight). The plain hours are today's, as before. Named "morning", as on the welcome card:
+     the day picker beside it already says Tomorrow (or Today after midnight), and "Tomorrow ·
+     tomorrow 8:00 am" said it twice and pushed the time onto a line of its own at 375 px
+     (first-run 2026-11-28). The value, and so the plan, is the same. */
   const night = nightNow(first), morning = leavePick === 'm' || (leavePick === null && night);
   const opts = `<option value=""${!leaveOf(first) ? ' selected' : ''}>now</option>` +
-    (night || leavePick === 'm' ? `<option value="m"${morning ? ' selected' : ''}>${morningLabel(first)}</option>` : '') +
+    (night || leavePick === 'm' ? `<option value="m"${morning ? ' selected' : ''}>morning</option>` : '') +
     hours.map(v => `<option value="${v}"${leavePick === v ? ' selected' : ''}>${clockLabel(v)}</option>`).join('');
   /* Each time is local to its stop; arrival is in the time of the last stop on the drive. The
      day is counted from the day you leave: "next day" was all this knew, so LA -> New York
