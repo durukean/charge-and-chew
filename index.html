@@ -3649,13 +3649,19 @@ function locate(target, opts) {
      high accuracy forces a GPS fix: slow or unavailable on a laptop, and indoors on a
      phone it would burn the full timeout and then fail. Coarse network positioning
      answers almost instantly. Only if that fails do we try the expensive way. */
-  navigator.geolocation.getCurrentPosition(ok, () => {
-    navigator.geolocation.getCurrentPosition(ok, err => {
-      $('locBtn').classList.remove('busy');
-      fallback(err.code === 1
-        ? 'Location blocked — search a city, or tap the map to pick an area'
-        : 'Could not get your location — search a city, or tap the map to pick an area');
-    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  function failed(err) {
+    $('locBtn').classList.remove('busy');
+    fallback(err.code === 1
+      ? 'Location blocked — search a city, or tap the map to pick an area'
+      : 'Could not get your location — search a city, or tap the map to pick an area');
+  }
+  navigator.geolocation.getCurrentPosition(ok, err => {
+    /* Refused is final: asking again cannot succeed, and in the iOS app a second request
+       while denied raises the native "Location is off -> Open Settings" alert right after
+       the user tapped Don't Allow. Only a timeout or no-fix earns the expensive retry. */
+    if (err && err.code === 1) return failed(err);
+    navigator.geolocation.getCurrentPosition(ok, failed,
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   }, { enableHighAccuracy: false, timeout: 6000, maximumAge: 600000 });
 }
 $('locBtn').onclick = () => locate('center');
@@ -8245,7 +8251,7 @@ if (matchMedia('(display-mode: standalone)').matches || q.get('src') === 'pwa') 
 if (!navigator.onLine) track('offline-use');
 
 /* The shell this page belongs to: sw.js's VERSION (verify.py keeps the two equal). */
-const SW_VER = 'cc-v56';
+const SW_VER = 'cc-v57';
 if ('serviceWorker' in navigator && q.get('nosw') !== '1' && !NATIVE) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').then(reg => {

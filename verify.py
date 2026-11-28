@@ -303,6 +303,10 @@ check('<div class="pp-more" hidden>' in _html and "data-more" in _html,
 # A plain visit opens where you are.
 check(re.search(r"(?m)^  startFromLocation\(restored\);", _html) is not None,
       "a plain visit no longer starts from the visitor's location")
+# Refused is final: no high-accuracy retry after code 1. In the iOS app that retry hit the
+# native "Location is off -> Open Settings" alert right after the user tapped Don't Allow.
+check(re.search(r"if \(err && err\.code === 1\) return failed\(err\);\s*navigator\.geolocation\.getCurrentPosition\(ok, failed,", _html) is not None,
+      "locate() retries after the user refused location again (the iOS Don't Allow -> Open Settings nag)")
 # ...and never makes a new visitor wait on the prompt (first-run 2026-11-28): the welcome card
 # shows while it is up (web), after a short grace where the state is unknown (the iOS app).
 check(re.search(r"(?m)^    if \(state === 'prompt' && !NATIVE\) fail\(\);$", _html) is not None
