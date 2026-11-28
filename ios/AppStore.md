@@ -48,6 +48,15 @@ is no longer open: only one reviewSubmission can be open at a time.
 
 ---
 
+## Next (after 1.1.1)
+
+Small fixes (2026-11-27, branch director/small-fixes-2026-11-27). Draft What's New lines:
+> • Filters always shows first in the chip row, even with your car set.
+> • A planned daytime stop no longer says "Open late" on its card; night stops still say what is likely open when you get there.
+> • Fixes for the welcome card's leaving time on small phones and the keyboard focus ring on a stop's star.
+
+The App Store rating prompt (asked for this batch) is **not** in it yet: the iOS side was not changed (see APP-DIRECTOR-REVIEW.md, small fixes 2026-11-27). No review-notes change is needed until it lands.
+
 ## Next (after 1.1.0): live on the web 2026-10-28 onward; all of it ships in 1.1.1 (build 46)
 
 From two probes (93, then ~150 queries) the audit did not cover, and meal-timed breaks.
