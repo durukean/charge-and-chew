@@ -2761,6 +2761,13 @@ check('<div class="herosep" role="separator" aria-label="or find chargers near a
 # UI-53: square controls get round keyboard rings, at zero specificity.
 check(":where(button,a,[role=button]):focus-visible{border-radius:8px}" in _css,
       "keyboard focus rings on controls are square again (UI-53)")
+# ...and the stop card's star, at the top of the card's scroll box, shows its whole ring: the box
+# has at least the ring's 2.5 px outline + 2 px offset of padding at the top (2026-11-27).
+_ppc = re.search(r"\.leaflet-popup-content\{margin:(\d+)px 16px 14px;padding-top:(\d+)px;", _css)
+_fv = re.search(r"(?m)^:focus-visible\{outline:([\d.]+)px solid var\(--accent\);outline-offset:([\d.]+)px\}", _css)
+check(_ppc is not None and _fv is not None and int(_ppc.group(2)) >= float(_fv.group(1)) + float(_fv.group(2))
+      and int(_ppc.group(1)) + int(_ppc.group(2)) == 14,
+      "the stop card's scroll box clips the top of the star's keyboard ring again")
 
 # UI-54: one type scale. Text sizes are the --fs-* tokens (none under 11 px); only map marks,
 # emoji and close/star glyphs keep pixel sizes of their own.

@@ -424,7 +424,9 @@ html.native .splash-mark svg{width:96px;height:96px}
 .leaflet-popup-tip{background:var(--surface);border:1px solid var(--line)}
 /* On short viewports (a laptop in landscape, a phone with the keyboard up) the stop
    details ran off the top of the map with the name cut off and no way to scroll. */
-.leaflet-popup-content{margin:14px 16px;font-size:var(--fs-s);scrollbar-gutter:stable;
+/* 5 px of the top margin is padding inside the scroll box, so the star's keyboard ring (2.5 px
+   outline, 2 px offset) is drawn whole rather than clipped at the top (UI-53, 2026-11-27). */
+.leaflet-popup-content{margin:9px 16px 14px;padding-top:5px;font-size:var(--fs-s);scrollbar-gutter:stable;
   max-height:var(--pop-max,min(62vh,420px));overflow-y:auto;overscroll-behavior:contain}
 
 .leaflet-popup-close-button{color:var(--dim2)!important;padding:9px 9px 0 0!important;font-size:19px!important}
