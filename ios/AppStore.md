@@ -3,8 +3,8 @@
 Everything App Store Connect asks for. 1.0.5 released 2026-10-19; 1.0.6 (build 35, the redesign)
 released 2026-10-20; 1.0.7 (build 36) released 2026-10-22; **1.0.8** (build 39, search audit
 fixes) approved 2026-10-26 and never released: it is folded into **1.1.0** (build 45, READY_FOR_SALE).
-**1.1.1** (build 46) is prepared in App Store Connect with new keywords and six captioned screenshots,
-not yet submitted; it alone releases automatically after approval, later versions go back to manual. The old-design preview video is gone and still needs
+**1.1.1** (build 46) released automatically after approval and is live since 2026-11-28 (READY_FOR_SALE).
+**1.1.2** (build 47) submitted 2026-11-28, WAITING_FOR_REVIEW, manual release: it waits for the user's "release". The old-design preview video is gone and still needs
 re-recording in the new design.
 
 **Name** (30): `Charge & Chew: EV Stops`
@@ -13,7 +13,40 @@ re-recording in the new design.
 
 ---
 
-## 1.1.1 (build 46, prepared 2026-11-14, NOT yet submitted; release AFTER_APPROVAL)
+## 1.1.2 (build 47, submitted 2026-11-28; WAITING_FOR_REVIEW; release MANUAL)
+
+First-run fixes from "Next (after 1.1.1)" below. Built from main `2fd2da44bc` plus the version
+bump (branch director/ios-112-2026-11-28); the IPA's Web/index.html, data.js, level2.js and
+highways.js are byte-identical (sha256) to the repo. Build processed VALID,
+usesNonExemptEncryption false. Version `b5d18cbf-87d6-4f01-a3f7-9b2ae662ce70`,
+reviewSubmission `206d8cfa-17a1-4a27-a380-e034a2781330`. Release is MANUAL: do not release
+until the user says "release" (`POST /v1/appStoreVersionReleaseRequests`).
+
+**Promotional text:** back to the everyday line from 1.1.0 (the Thanksgiving event ends Dec 1):
+> Search that knows where you are: type a chain, a kind of place or a town and get the fast chargers near it, even on a weak signal.
+
+The live 1.1.1 listing still shows the Thanksgiving line until 1.1.2 is released (or it is
+changed by hand on 1.1.1).
+
+**Keywords:** unchanged from 1.1.1. **Screenshots:** the six 1.1.1 shots, inherited. **Age rating:** unchanged.
+
+**What's New:**
+> • Station names keep their numbers: "Lot 27", not "Lot".
+> • The welcome screen shows right away, without waiting for the location question.
+> • Tapping Don't Allow on location no longer brings up a Settings alert.
+> • Fixes for the plan at night, Filters always visible, and a daytime break no longer says "Open late".
+
+**Review notes** (the 1.1.1 notes, "what is new" steps replaced):
+> WHAT IS NEW IN 1.1.2 (first-run fixes) — how to try it:
+> 1. On first launch the welcome card appears at once, while iOS asks for location.
+> 2. Tap Don't Allow: the app carries on without location and shows no further alert or Settings prompt. Everything below works without location.
+> 3. Search:  LA to Las Vegas   — the "Suggested breaks" card times each stop (e.g. 12:30 pm Lunch in Primm, NV).
+> 4. Tap "Add 2 stops to calendar" under that card (write-only EventKit access; declining offers Share File (.ics)).
+> 5. A single stop's "Add to calendar" uses the system event editor and needs no permission.
+
+---
+
+## 1.1.1 (build 46, submitted 2026-11-28, live 2026-11-28; release AFTER_APPROVAL)
 
 Carries everything in "Next" below (live on the web since 2026-10-28 … 2026-11-14): meal-timed
 breaks, Add to calendar (EventKit, write-only), Send plan, day/time-aware search, smarter stops,
@@ -48,7 +81,7 @@ is no longer open: only one reviewSubmission can be open at a time.
 
 ---
 
-## Next (after 1.1.1)
+## Next (after 1.1.1): shipped in 1.1.2 (build 47)
 
 First-run fixes (2026-11-28, branch director/first-run-2026-11-28). Draft What's New lines:
 > • The welcome screen no longer waits for you to answer the location question.
