@@ -1741,6 +1741,10 @@ check("return nightNow(first) ? morningOf(first) : null;" in _html
       and "(night || leavePick === 'm' ? `<option value=\"m\"${morning ? ' selected' : ''}>${morningLabel(first)}</option>` : '') +" in _html
       and _live("else if (q.get('leave') === 'now') leavePick = 'now';   // a link's leaving time beats the night default"),
       "a drive planned at night leaves 'now' again (the default must be 8 am the coming morning, now one tap away)")
+# The welcome card's night default is the same "m", named "morning" beside its day picker: "this
+# morning 8:00 am" was cut to "this morr…" at 320 px (2026-11-27).
+check(_live("(night ? '<option value=\"m\" selected>morning</option>' : '') +"),
+      "the welcome card's night leaving time is long again (\"this morr…\" at 320 px) or no longer the morning default")
 
 # ---- B02: the departure day (2026-11-12) ----
 # A time already past today is the next one; a picked day (day=YYYY-MM-DD) is that day; Thanksgiving

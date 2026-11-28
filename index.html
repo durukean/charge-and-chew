@@ -7884,7 +7884,9 @@ function showHero() {
   // The same leaving times as the breaks card, and the same default (8 am at night).
   const L = leaveOf(null), night = nightNow(null), sel = $('heroLeave');
   sel.innerHTML = `<option value=""${L ? '' : ' selected'}>now</option>` +
-    (night ? `<option value="m" selected>${morningLabel(null)}</option>` : '') +
+    /* "morning": the day picker beside it already says Today or Tomorrow, and at 320 px
+       "this morning 8:00 am" read "this morr…" (2026-11-27). The value, and so the plan, is the same. */
+    (night ? '<option value="m" selected>morning</option>' : '') +
     Array.from({ length: 24 }, (_, i) => `<option value="${i * 60}">${clockLabel(i * 60)}</option>`).join('');
   sel.dataset.def = sel.value;
   // The day beside it (B02): today unless it is the coming morning at night.
