@@ -94,14 +94,14 @@ def chrome_bin():
     return None
 
 
-def render_dom(binpath, url):
+def render_dom(binpath, url, extra=()):
     """Load url in headless Chrome and return the rendered DOM, or None."""
     prof = tempfile.mkdtemp()          # manual: Chrome holds files open, so cleanup must be lenient
     try:
         # No service worker during the test: it keeps the page alive and --dump-dom never returns.
         cmd = [binpath, "--headless=new", "--disable-gpu", "--no-sandbox",
                f"--user-data-dir={prof}", "--virtual-time-budget=12000",
-               "--disable-features=ServiceWorker", OVERPASS_BLOCK, "--dump-dom", url]
+               "--disable-features=ServiceWorker", OVERPASS_BLOCK, *extra, "--dump-dom", url]
         # Chrome sometimes lingers after emitting the DOM, so write to a file and poll for
         # it rather than blocking on process exit.
         domfile = os.path.join(prof, "dom.html")
@@ -169,10 +169,10 @@ location.replace('/?chain=IHOP&nosw=1');
 
     # Saved filters holding values no control offers (BUG-18): {"kw":"x"} hid most stops
     # behind an "x+ kW" filter. A plain visit must open with no filters at all.
-    def seeded(js, url):
+    def seeded(js, url, extra=()):
         open(seed, "w").write("<!doctype html><script>" + js + "location.replace('" + url + "');</script>")
         try:
-            return render_dom(binpath, f"http://127.0.0.1:{port}/__seed_storage.html")
+            return render_dom(binpath, f"http://127.0.0.1:{port}/__seed_storage.html", extra)
         finally:
             os.remove(seed)
     dom_filt = seeded("localStorage.setItem('cc_hero','0');"
@@ -203,7 +203,12 @@ location.replace('/?chain=IHOP&nosw=1');
     dom_plan = seeded(_fnv + "localStorage.setItem('cc_hero','0');var rk=" + json.dumps(_a + "," + _b) + ";"
                       "localStorage.setItem('cc_rte_'+fnv(rk,2166136261),JSON.stringify({t:Date.now(),s:fnv(rk,991),d:" + _route + "}));",
                       f"/?from={_a}&to={_b}&leave=0800&nosw=1")
+    # A phone with a car set and a filter on (small fixes 2026-11-27): the row leads with Filters.
+    dom_phone_car = seeded("localStorage.setItem('cc_hero','0');localStorage.setItem('cc_car','Tesla Model Y');"
+                           "localStorage.setItem('cc_filters','{\"kw\":150}');", "/?nosw=1", ("--window-size=375,812",))
     httpd.shutdown()
+    if dom_phone_car is None:
+        return 1
     if dom_filt is None or dom_full is None or dom_hero is None or dom_kids_saved is None or dom_kids_link is None or dom_plan is None:
         return 1
     _cal = re.findall(r'<button type="button" class="calbtn" data-cal="all" aria-label="Add the (?:stop|(\d+) stops) on this plan to your calendar">'
@@ -275,6 +280,11 @@ location.replace('/?chain=IHOP&nosw=1');
             for d in (dom, dom_q, dom_kids_link)),
         "welcome_card_focuses_itself_not_its_x": bool(re.search(r'<div id="hero"[^>]*tabindex="-1"[^>]*>', dom_hero)),
         # Batch C (UI-44): the folded route card ends "N mi · Xh Ym · N stops", the list's word.
+        # Small fixes 2026-11-27: on a phone the row reads Filters (on), Fits my car, the car. With the
+        # car first, an active Filters chip started under the sticky "+ All chains" ("Fi").
+        "phone_row_leads_with_filters": bool(re.search(
+            r'<div class="chiprow" id="chiprow">\s*(?:<!--.*?-->\s*)?<button class="chip qchip on" id="filtBtn"[^>]*>.*?</button>'
+            r'<div id="carBar" class="show"><button class="mine ?" id="mineToggle">.*?</button><button class="cartag" id="carEdit"', dom_phone_car, re.S)),
         "route_card_counts_stops": bool(re.search(r'<span class="sum"><b>[^<]+</b><i>[\d,]+ mi · [^<]+ · <span class="rcount">[\d,]+ stops</span></i></span>', dom_plan)),
     }
     bad = [k for k, v in checks.items() if not v]

@@ -3276,7 +3276,10 @@ function relayout() {
   if (narrow) {
     for (const id of ids) { const ph = document.createComment('slot:' + id); $(id).before(ph); phoneSlots[id] = ph; }
     document.querySelector('.sheethead').after($('centerCard'), $('chiprow'));
-    $('chiprow').prepend($('carBar'));          // the car reads as two chips at the head of the row
+    /* The car reads as two chips right after Filters. Filters leads: ahead of the car, an
+       active Filters chip started under the sticky "+ All chains" at 320-390 px and showed as
+       "Fi" (2026-11-27). "Fits my car", a filter too, comes before the car's name (renderCarBar). */
+    $('filtBtn').after($('carBar'));
     $('app').classList.add('phone');
   } else {
     for (const id of ids) { const ph = phoneSlots[id]; if (ph) { ph.replaceWith($(id)); phoneSlots[id] = null; } }
@@ -3287,7 +3290,9 @@ function relayout() {
 }
 relayout();
 let relayoutT = null;
-addEventListener('resize', () => { clearTimeout(relayoutT); relayoutT = setTimeout(relayout, 150); });
+// The car's two chips swap order with the layout (renderCarBar). Not inside relayout(): its first
+// call runs before CONN_LABEL exists, and boot draws the car bar itself.
+addEventListener('resize', () => { clearTimeout(relayoutT); relayoutT = setTimeout(() => { const was = phoneLayout; relayout(); if (phoneLayout !== was) renderCarBar(); }, 150); });
 let sheetChangedAt = 0;
 function setSheet(s) {
   sheetState = s;
@@ -3396,10 +3401,11 @@ function renderCarBar() {
   if (!carInfo()) { bar.className = ''; bar.innerHTML = ''; $('carBtn').classList.remove('on'); return; }
   const c = CARS[car];
   bar.className = 'show';
-  bar.innerHTML =
-    `<button class="cartag" id="carEdit" aria-label="Your car: ${esc(car)}"><svg class="ui-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16v-5l2-5h10l2 5v5M3 16h18M7 16v2M17 16v2"/><path d="M7.5 13h.01M16.5 13h.01"/></svg> <span class="m">${esc(car)}</span>
-      <span class="spec">${c[1]} kW · ${CONN_LABEL[c[2]]}</span></button>
-     <button class="mine ${onlyMine ? 'on' : ''}" id="mineToggle"><svg class="ui-i" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/></svg> Fits my car</button>`;
+  const tag = `<button class="cartag" id="carEdit" aria-label="Your car: ${esc(car)}"><svg class="ui-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16v-5l2-5h10l2 5v5M3 16h18M7 16v2M17 16v2"/><path d="M7.5 13h.01M16.5 13h.01"/></svg> <span class="m">${esc(car)}</span>
+      <span class="spec">${c[1]} kW · ${CONN_LABEL[c[2]]}</span></button>`,
+    mine = `<button class="mine ${onlyMine ? 'on' : ''}" id="mineToggle"><svg class="ui-i" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/></svg> Fits my car</button>`;
+  // On a phone the two are chips in the row, the filter first (relayout); on a wide screen a bar.
+  bar.innerHTML = phoneLayout ? mine + tag : tag + mine;
   $('carBtn').classList.add('on');
   $('carEdit').onclick = openCarPicker;
   $('mineToggle').onclick = () => {

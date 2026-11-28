@@ -1285,7 +1285,12 @@ check("#themeBtn,#pinBtn{display:none}" in _html, "the phone FAB stack is four h
 # area card into the sheet on narrow screens and back on wide ones.
 check("function relayout()" in _html and "document.querySelector('.sheethead').after($('centerCard'), $('chiprow'))" in _html,
       "the phone relayout is gone — controls float over the map again")
-check("$('chiprow').prepend($('carBar'))" in _html, "the car bar no longer joins the chip row on phones")
+# Small fixes 2026-11-27: Filters leads the phone row, then "Fits my car", then the car. With the
+# car first, an active Filters chip sat under the sticky "+ All chains" and read "Fi".
+check(re.search(r"(?m)^    \$\('filtBtn'\)\.after\(\$\('carBar'\)\);$", _html) is not None
+      and re.search(r"(?m)^  bar\.innerHTML = phoneLayout \? mine \+ tag : tag \+ mine;$", _html) is not None
+      and "const was = phoneLayout; relayout(); if (phoneLayout !== was) renderCarBar();" in _html,
+      "the car bar no longer joins the phone chip row after Filters (an active Filters chip hides under '+ All chains')")
 check('id="filtNetList"' in _html and "$('filtNetList').innerHTML = rows" in _html,
       "Networks are not in Filters — phones have no legend button")
 check("#app.phone #carBar .cartag{flex:0 0 auto" in _html,
