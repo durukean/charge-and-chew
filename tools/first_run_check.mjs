@@ -52,6 +52,31 @@ const LEAVE = `(async () => { for (let i = 0; i < 80 && !document.getElementById
 
 /* [name, page options, steps]. A step is [ms to wait, expression, check(value) -> '' or why]. */
 const CASES = [
+  // While the prompt is up the welcome card is already there to use, not 9 s later.
+  ['prompt pending: the welcome card at once', { geo: GEO('prompt') }, [
+    [900, HERO, v => v.hero && v.asked >= 1 ? '' : `card ${v.hero}, asked ${v.asked} at 0.9 s (want the card while the prompt is up)`]]],
+  // ...allowed: the card stays and starts from "Your location"; the map is about you.
+  ['prompt pending, then allowed', { geo: GEO('prompt') }, [
+    [900, `(window.__geo.grant(34.0195, -118.4912), 1)`, () => ''],
+    [1500, HERO, v => v.hero && v.fromPh === 'Your location' && !v.ex && /stops/.test(v.title) ? '' : `after allowing: ${JSON.stringify(v)}`]]],
+  // ...refused: the card stays as it is, with the example drives.
+  ['prompt pending, then refused', { geo: GEO('prompt') }, [
+    [900, `(window.__geo.deny(), 1)`, () => ''],
+    [1000, HERO, v => v.hero && v.fromPh === 'City or address' && v.ex ? '' : `after refusing: ${JSON.stringify(v)}`]]],
+  // Unchanged: allowed before, so no card; refused before, so the card at once.
+  ['already allowed: no welcome card', { geo: GEO('granted', { ok: 1, la: 34.0195, lo: -118.4912 }) }, [
+    [2500, HERO, v => !v.hero && /stops/.test(v.title) ? '' : `already allowed: ${JSON.stringify(v)}`]]],
+  ['already refused: the welcome card', { geo: GEO('denied') }, [
+    [900, HERO, v => v.hero && v.ex ? '' : `already refused: ${JSON.stringify(v)}`]]],
+  // The iOS app: WebKit's permission state is not CoreLocation's, so a short grace, not 9 s.
+  ['iOS app, system sheet up', { geo: GEO('prompt'), native: true }, [
+    [600, HERO, v => !v.hero ? '' : 'the card came before the grace (an allowed app answers in it)'],
+    [1600, HERO, v => v.hero ? '' : 'no card 2.2 s into a first run with the location sheet up']]],
+  // WebKit's own state says nothing about CoreLocation: even "granted" there, the sheet may be up.
+  ['iOS app, sheet up, WebKit says granted', { geo: GEO('granted'), native: true }, [
+    [2200, HERO, v => v.hero ? '' : 'no card 2.2 s into a first run with the location sheet up (WebKit said granted)']]],
+  ['iOS app, already allowed', { geo: GEO('prompt', { ok: 1, la: 34.0195, lo: -118.4912 }), native: true }, [
+    [2500, HERO, v => !v.hero && /stops/.test(v.title) ? '' : `allowed in the app: ${JSON.stringify(v)}`]]],
   // A drive planned at 10:30 pm on a phone: "Tomorrow" beside "morning", on one line.
   ...[375, 320].map(w => [`night drive, leaving row at ${w} px`, { w, at: '2026-11-27T22:30:00-08:00', seed: ROUTE, path: `/?from=${A}&to=${B}&nosw=1` }, [
     [1500, LEAVE, v => v && v.day === 'Tomorrow' && v.value === 'm' && v.time === 'morning' && v.one && !v.overflow

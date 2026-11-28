@@ -303,6 +303,13 @@ check('<div class="pp-more" hidden>' in _html and "data-more" in _html,
 # A plain visit opens where you are.
 check(re.search(r"(?m)^  startFromLocation\(restored\);", _html) is not None,
       "a plain visit no longer starts from the visitor's location")
+# ...and never makes a new visitor wait on the prompt (first-run 2026-11-28): the welcome card
+# shows while it is up (web), after a short grace where the state is unknown (the iOS app).
+check(re.search(r"(?m)^    if \(state === 'prompt' && !NATIVE\) fail\(\);$", _html) is not None
+      and re.search(r"(?m)^    else if \(state !== 'granted' \|\| NATIVE\) setTimeout\(fail, HERO_WAIT\);$", _html) is not None
+      and re.search(r"\.then\(r => r\.state === 'denied' \? fail\(\) : ask\(r\.state\), \(\) => ask\(''\)\);", _html) is not None
+      and re.search(r"(?m)^  const HERO_WAIT = (\d+);", _html) and int(re.search(r"(?m)^  const HERO_WAIT = (\d+);", _html).group(1)) <= 2000,
+      "the welcome card waits on the location prompt again (first-run 2026-11-28)")
 # Two marks on the map, not a colour per network: Tesla's T disc and one green for the rest.
 check(re.search(r"markOf\(s\) \? new MarkMarker\(", _html) is not None
       and "'Tesla Supercharger': { bg: '#e31937'" in _html and "ctx.fill(mk.p2d" in _html,

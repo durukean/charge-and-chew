@@ -8175,8 +8175,10 @@ if (boot) setTimeout(boot, 80);
 else if ((active.size || anyCat) && q.get('near') !== '1') { setSheet('mid'); fitToResults(); }
 else {
   /* A plain visit opens where you are. The last area (or the whole country) shows at once,
-     and the map moves to you when the position arrives. The welcome card is for when we
-     cannot have it: shown on top of a location prompt it was two questions at once. */
+     and the map moves to you when the position arrives. The welcome card is for when we do
+     not have it -- including while the prompt is still up: it used to wait for an answer, up
+     to 9 s of a blank country for a visitor who had not read the prompt yet (first-run
+     2026-11-28). Answered, the card updates (syncHeroFrom); it is never hidden under them. */
   const restored = restoreArea();
   if (restored && q.get('poi')) runLivePoi(intentFromTerm(q.get('poi')));
   if (!restored) {
@@ -8194,6 +8196,7 @@ else {
 }
 function startFromLocation(restored) {
   const myNav = navGen;
+  const HERO_WAIT = 1500;   // ms an unknown permission gets before the welcome card shows
   let settled = false;
   const fail = () => {
     if (settled) return; settled = true;
@@ -8204,11 +8207,20 @@ function startFromLocation(restored) {
   setTimeout(fail, 9000);
   const go = () => locate('center', { quiet: true, onFail: fail,
     stale: () => { settled = true; return navGen !== myNav || !!route; } });
+  /* Asking: the card now, beside the prompt. Not known (the iOS app, whose WebKit state is not
+     CoreLocation's, or no Permissions API): after a moment, which an allowed device answers
+     well within. Allowed before: no card, as before. fail() shows it once; a later refusal or
+     the 9 s timer then does nothing, and a position updates it. */
+  const ask = state => {
+    go();
+    if (state === 'prompt' && !NATIVE) fail();
+    else if (state !== 'granted' || NATIVE) setTimeout(fail, HERO_WAIT);
+  };
   // Already refused: do not ask again on every visit (browsers would just fail, slowly).
   if (navigator.permissions && navigator.permissions.query) {
     navigator.permissions.query({ name: 'geolocation' })
-      .then(r => r.state === 'denied' ? fail() : go(), go);
-  } else go();
+      .then(r => r.state === 'denied' ? fail() : ask(r.state), () => ask(''));
+  } else ask('');
 }
 /* Started after the first render on purpose: fast chargers appear at once, and the layer
    joins when its file arrives (re-applying a route if one is drawn by then). */
