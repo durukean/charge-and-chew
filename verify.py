@@ -2397,6 +2397,9 @@ t(/food may be closed/.test(brkSigs(S(2), 'Chipotle', 0)) && /late food/.test(br
 MIN = 13 * 60; nowAt.clear();
 t(rowSigs(S(1)) === '', 'a row by day carries a late-food tag (every McDonald\'s would)');
 t(/Open late: Taco Bell/.test(cardSigs(S(1))), 'the stop card by day does not say what is open late');
+// On a plan, by day: nothing about late food, as the plan row (2026-11-27). The row's clock, not now.
+const pd = S(1); pd.plan = 5; t(cardSigs(pd) === '' && lateSig(pd) === null, 'a planned daytime stop\'s card says late food (its plan row does not)');
+t(lateSig(Object.assign(S(1), { plan: 5 }), null, ['Taco Bell'], true) === null, 'OpenStreetMap hours bring late food back onto a planned daytime card');
 t(brkSigs(S(1), 'Taco Bell', 0) === '', 'a daytime break carries a night signal');
 t(/open late by the hours OpenStreetMap lists/.test(lateSig(S(1), null, ['Chipotle'], true).why), 'an hours-backed item does not say so');
 t(rowSigs(Object.assign(S(1), { lvl: 2 })) === '', 'a Level 2 row carries signals');

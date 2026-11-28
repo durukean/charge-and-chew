@@ -7067,6 +7067,10 @@ const SIG_ICON = {
 function lateSig(s, w, names, byHours) {
   w = w || stopWhen(s);
   const night = isNight(w.min);
+  /* A stop on the plan, reached by day, says nothing about late food, as its plan row says
+     nothing (brkSigs): "Open late: Taco Bell, IHOP" on the card of a 10:05 am break read as a
+     night signal (2026-11-27). Off a plan, by day, the card still says what is open late. */
+  if (w.planned && !night) return null;
   if (!names) names = lateFoods(s).slice(0, 2).map(x => x[0]);
   const at = w.planned ? ' ~' + clockLabel(w.min) : ' now';
   if (names.length) {

@@ -259,6 +259,18 @@ const CASES = [
     r => r.cal && r.cal.one && calEvents(r.cal.one).length === 1 && calEvents(r.cal.one)[0].local === r.stops[0].clock && r.cal.plan.startsWith(r.stops[0].label + ' ~' + r.stops[0].clock) && /· on your plan/.test(r.cal.plan) ? ''
       : `stop card: ${JSON.stringify(r.cal && [r.cal.plan, r.cal.oneName])}`],
     { cal: true }],
+  /* A plan's stop card judges late food at the stop's planned clock, as its plan row does
+     (2026-11-27): a 10:05 am Barstow break, planned on a phone at 10:30 pm, said "Open late: Taco
+     Bell, IHOP" on its card while its row said nothing. A night break's card says what is likely
+     open at its own clock, planned in the afternoon. The phone's clock is fixed both ways. */
+  ['Los Angeles, CA', 'Las Vegas, NV', 480, 'America/Los_Angeles', [
+    r => r.card && r.card.plan.startsWith(r.stops[0].label + ' ~' + r.stops[0].clock) && mins(r.stops[0].clock) < 22 * 60 && mins(r.stops[0].clock) >= 6 * 60
+      && !r.card.sigs.some(x => /late|Likely open|may be closed/i.test(x)) ? '' : `daytime stop card: ${JSON.stringify(r.card)}`],
+    { at: '2026-11-27T22:30:00-08:00', card: true }],
+  ['Los Angeles, CA', 'Las Vegas, NV', 1260, 'America/Los_Angeles', [
+    r => r.card && r.card.plan.startsWith(r.stops[0].label + ' ~' + r.stops[0].clock) && (mins(r.stops[0].clock) >= 22 * 60 || mins(r.stops[0].clock) < 6 * 60)
+      && r.card.sigs.some(x => x.startsWith('Likely open ~' + r.stops[0].clock + ': ') || x === 'Food may be closed ~' + r.stops[0].clock) ? '' : `night stop card: ${JSON.stringify(r.card)}`],
+    { at: '2026-11-27T14:00:00-08:00', card: true }],
 ];
 /* The events in a .ics: summary, UTC start, minutes, and the local clock it names, checked against
    the UTC time with that zone's offset. */
@@ -426,6 +438,13 @@ const CAL = `(async () => {
   if (pc) { pc.click(); out.oneName = name; out.one = blobs[1] && await blobs[1].text(); }
   return out;
 })()`;
+// Open the first break's stop card: its signal items and its plan line.
+const CARD = `(async () => {
+  document.querySelector('.brk[data-brk]').click();
+  for (let i = 0; i < 40 && !document.querySelector('.leaflet-popup-content .pp-cal'); i++) await new Promise(r => setTimeout(r, 100));
+  const pc = document.querySelector('.leaflet-popup-content .pp-cal');
+  return { plan: pc ? pc.parentNode.textContent : '', sigs: [...document.querySelectorAll('.leaflet-popup-content .pp-sig .sg')].map(x => x.textContent.trim()) };
+})()`;
 // Tap every break in turn; each must open the stop card at the break's own mile, its first
 // place being the chain the break promised.
 const TAPS = `(async () => {
@@ -493,6 +512,7 @@ async function main() {
       if (res && opt && opt.review) res.review = await ev(REVIEW);
       if (res && opt && opt.taps) res.taps = await ev(TAPS);
       if (res && opt && opt.cal) res.cal = await ev(CAL);
+      if (res && opt && opt.card) res.card = await ev(CARD);
       if (!res) why.push('no breaks card (route did not load?)');
       else for (const c of [...checks, ...ALWAYS]) { const w = c(res); if (w) why.push(w); }
     } catch (e) { why.push('error: ' + e.message); }
