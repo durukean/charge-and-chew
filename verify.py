@@ -310,6 +310,12 @@ check(re.search(r"(?m)^    if \(state === 'prompt' && !NATIVE\) fail\(\);$", _ht
       and re.search(r"\.then\(r => r\.state === 'denied' \? fail\(\) : ask\(r\.state\), \(\) => ask\(''\)\);", _html) is not None
       and re.search(r"(?m)^  const HERO_WAIT = (\d+);", _html) and int(re.search(r"(?m)^  const HERO_WAIT = (\d+);", _html).group(1)) <= 2000,
       "the welcome card waits on the location prompt again (first-run 2026-11-28)")
+# A chain tile with no location lists the nearest to the visitor's time zone, as the search box
+# does, not the national list by walk that opened in Carbondale, IL (first-run 2026-11-28).
+check(re.search(r"(?m)^  if \(!center && !route\) \{ nearestTz\(\); syncUrl\(\); return; \}$", _html) is not None
+      and re.search(r"(?m)^    if \(opts\.silentDeny && active\.size\) return nearestTz\(\);$", _html) is not None
+      and re.search(r"(?m)^  softOrigin = tzOrigin\(\); sortBy = 'dist';", _html) is not None,
+      "a chain tile with no location opens the national list again (first-run 2026-11-28)")
 # Two marks on the map, not a colour per network: Tesla's T disc and one green for the rest.
 check(re.search(r"markOf\(s\) \? new MarkMarker\(", _html) is not None
       and "'Tesla Supercharger': { bg: '#e31937'" in _html and "ctx.fill(mk.p2d" in _html,

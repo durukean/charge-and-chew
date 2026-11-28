@@ -77,6 +77,14 @@ const CASES = [
     [2200, HERO, v => v.hero ? '' : 'no card 2.2 s into a first run with the location sheet up (WebKit said granted)']]],
   ['iOS app, already allowed', { geo: GEO('prompt', { ok: 1, la: 34.0195, lo: -118.4912 }), native: true }, [
     [2500, HERO, v => !v.hero && /stops/.test(v.title) ? '' : `allowed in the app: ${JSON.stringify(v)}`]]],
+  // A chain tile with no location: nearest the visitor's time zone (Los Angeles), not a
+  // national list by walk that opened in Carbondale, IL.
+  ['no location: IHOP tile', { geo: GEO('denied') }, [
+    [900, `(document.querySelector('#hero.show .heropick[data-k="IHOP"]').click(), 1)`, () => ''],
+    [900, `({ sort: document.getElementById('sortLbl').textContent, toast: document.getElementById('toast').textContent,
+        rows: [...document.querySelectorAll('#list .row')].slice(0, 5).map(r => (r.textContent.match(/ · ([^·]+), ([A-Z]{2})\\s*$/) || [])[2] || r.textContent.slice(-4)) })`,
+      v => v.sort === 'Nearest' && /time zone/.test(v.toast) && v.rows.length === 5 && v.rows.every(s => s === 'CA')
+        ? '' : `IHOP with no location: ${JSON.stringify(v)} (want nearest Los Angeles, all CA)`]]],
   // A drive planned at 10:30 pm on a phone: "Tomorrow" beside "morning", on one line.
   ...[375, 320].map(w => [`night drive, leaving row at ${w} px`, { w, at: '2026-11-27T22:30:00-08:00', seed: ROUTE, path: `/?from=${A}&to=${B}&nosw=1` }, [
     [1500, LEAVE, v => v && v.day === 'Tomorrow' && v.value === 'm' && v.time === 'morning' && v.one && !v.overflow

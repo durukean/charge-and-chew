@@ -2739,6 +2739,21 @@ function anyNear() {
   for (const s of SITES) if (passesChain(s) && hav(center.lat, center.lon, s.lat, s.lon) <= 50 * MI) return true;
   return false;
 }
+/* A chain with no area, no route and no location: the nearest to the visitor's time zone, and
+   said so with how to narrow it, so a list starting in another state is not mistaken for a
+   wrong search. The search box ("ihop" with location refused) and a welcome-card tile both come
+   here; a tile used to open the national list by walk, which started in Carbondale, IL
+   (first-run 2026-11-28). A position that arrives later re-sorts around it (center wins). */
+function nearestTz() {
+  const say = k => k === 'Ice cream shop' ? 'ice cream' : k;   // a category reads as words
+  const what = [...active].map(say).join(' or ');
+  toast(`No location — showing ${what} stops nearest your time zone. Add a city, e.g. "${say([...active][0]).toLowerCase()} in Austin"`);
+  softOrigin = tzOrigin(); sortBy = 'dist'; $('sortLbl').textContent = SORT_LABEL.dist;
+  render(); setSheet('mid');
+  // Frame the nearest results, not the whole country.
+  const near = visibleSites().slice(0, 25);
+  if (near.length) settleFit(() => L.latLngBounds(near.map(x => [x.lat, x.lon])), [26, 26], 11);
+}
 /* Drop an area that had nothing and list the nearest matches to it, nationwide. */
 function nearestFrom(was, what) {
   clearCenter();
@@ -3594,19 +3609,7 @@ function locate(target, opts) {
     // "On the way to Tahoe" without a location: the destination is filled; ask for a start.
     if (opts.thenRoute) { toast('Type where you\u2019re starting from'); if (!TOUCH) setTimeout(() => $('fromIn').focus(), 300); return; }
     if (opts.onFail) return opts.onFail();   // the automatic one at start-up: no complaint
-    if (opts.silentDeny && active.size) {
-      // Without a location the honest answer is the whole country -- say so, and how to
-      // narrow it, so a list starting in another state is not mistaken for a wrong search.
-      const say = k => k === 'Ice cream shop' ? 'ice cream' : k;   // a category reads as words
-      const what = [...active].map(say).join(' or ');
-      toast(`No location — showing ${what} stops nearest your time zone. Add a city, e.g. "${say([...active][0]).toLowerCase()} in Austin"`);
-      softOrigin = tzOrigin(); sortBy = 'dist'; $('sortLbl').textContent = SORT_LABEL.dist;
-      render(); setSheet('mid');
-      // Frame the nearest results, not the whole country.
-      const near = visibleSites().slice(0, 25);
-      if (near.length) settleFit(() => L.latLngBounds(near.map(x => [x.lat, x.lon])), [26, 26], 11);
-      return;
-    }
+    if (opts.silentDeny && active.size) return nearestTz();
     toast(msg);
   }
   if (!navigator.geolocation) return fallback('Location not supported — try a city name');
@@ -7874,6 +7877,7 @@ function selectChain(k) {
   active.add(k); hideHero();
   cat = 'all';
   $('savedChip').classList.remove('on');
+  if (!center && !route) { nearestTz(); syncUrl(); return; }
   render(); syncUrl(); setSheet('mid'); fitToResults();
 }
 /* Examples for a visitor we cannot locate, instead of a national list with no job: one tap
