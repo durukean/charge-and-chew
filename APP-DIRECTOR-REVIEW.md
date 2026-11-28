@@ -529,3 +529,29 @@ Screenshots: `scratchpad/sf/shots/`:
 - `before-22h-*`/`after-22h-*` (the card at 10:30 pm).
 - `*-hero-01h-*`/`*-hero-23h-*` (welcome card).
 - `fr-first-*` (first-run pass).
+
+## Changes made: first-run 2026-11-28
+
+A 1-star rating with no text came in, so this batch works on the first minute. Branch `director/first-run-2026-11-28` from main `33d70beb3f`. Not pushed. Process: `./check.sh` green before every commit. Guards were mutation-tested with `tools/mutate.py`: 21 mutations, all caught in the end. One survived at first, and a case was added for it. A new offline suite, `tools/first_run_check.mjs` (11 cases, ~30 s), is in `check.sh`. Before/after shots were taken at a fixed clock with a CDP harness and Overpass at NXDOMAIN. SW `cc-v56` (bumped once, with `sw.js`).
+
+| # | What changed | Why | Verified by |
+|---|---|---|---|
+| 1 (`958905989f`) | **Station names keep a number that is the name.** `ungeneric()` runs after de-duplication, from each kept listing's own AFDC name, so no merge can change (the UI-36 trap). A one-word Lot/Site/Group/Point/Building/Bay/Garage/Hwy/Route/Exit gets its number back. So does a longer name ending in Lot/Hwy/Route/Exit/Building, and Phillips 66, Super 8 and Motel 6. A number that only counts the listings of one place stays off: `mark_counted()` looks for a twin with another number within the same-name merge's 200 m. A one-word generic leftover becomes the street. `data.js` was rebuilt from the local inputs only (no fetch). `generated` was kept at 2026-11-11. Pages were rebuilt. | The first stop a Santa Monica user saw was "Lot" (AFDC "Lot 27"). | **51 names changed, nothing else:** same 13,926 sites, every other field and key identical. Examples: Lot → Lot 27, Lot 29 (Santa Monica); Site → Site 2; Group → Group 101; Point → Point 50; Building → Building 125; BAY → Bay 13; Phillips → Phillips 66 (2); Super → Super 8; Motel → Motel 6; City of Los Angeles Lot → … Lot 702 (11); 2007 S Hwy → 2007 S Hwy 77; Esd Exit → Esd Exit 68; CITY → 28 E Columbus St; GUEST → 343 Harding Pl. `verify.py`: data and unit cases; 8 mutations. |
+| 2 (`f4ce63594a`) | The plan card's night option is now "**morning**" beside the day picker (Tomorrow, or Today after midnight), as on the welcome card. Its value `m` is unchanged. Below 350 px the two pickers shrink toward the text they show. | At night the card read "Tomorrow" next to "tomorrow 8:00 am", and the time dropped to its own line at 375 and 320 px. A select is as wide as its longest option. | Leaving row went from **3 lines to 2** (leaving, then arrival) at 375 and 320, light and dark. The time picker went from 178 to 108 px. `breaks_check` cases were updated in the same commit (10:30 pm at 375, 1:30 am at 320, one-line check); "las vegas" cases all pass. `first_run_check` and `verify.py` were updated; 3 mutations. |
+| 3 (`d5e9166e24`) | **The welcome card no longer waits on the location prompt.** While the prompt is up the card shows at once, and it updates when the prompt is answered. Allowed: From becomes "Your location", the example drives go, and the map and list move to you behind it. Refused: the card stays as it is. Already allowed: no card, as before. Already refused: card at once, as before. In the iOS app the card waits a 1.5 s grace instead of 9 s, because WebKit's permission state is not CoreLocation's. | A new web visitor who did not answer the prompt saw a bare national map for up to 9 s. | Card at **0.9 s** with the prompt pending (was 9 s). `first_run_check`: 8 cases (web and app, each answer). 7 mutations. |
+| 4 (`510bc73ef1`) | **A chain tile with no location lists the nearest to the visitor's time zone.** This is the path the search box already takes for "ihop" with location refused (`nearestTz()`, factored out of `locate()`). It shows the same toast, "No location — showing IHOP stops nearest your time zone. Add a city, e.g. "ihop in Austin"", and frames the nearest 25. A position that arrives later re-sorts around the visitor. | The list opened in Carbondale, IL: the national list sorted by shortest walk. | On a Los Angeles clock the first rows are City National Plaza, 515 Flower and Francisco St, all in LA (were Carbondale IL, Marion IL, Lexington NC). Sort is "Nearest". `first_run_check` case; 3 mutations. |
+
+**iOS first run (code reading only, no Swift edits):** the page's new behaviour needs no iOS change. The shim (`NativeBridge.swift`) parks the request while the system sheet is up; the card shows behind it after 1.5 s; an answer resolves or rejects the parked call.
+
+**Found while reading, not changed (reported, Suspect S2):** a "Don't Allow" on the iOS system sheet is followed at once by the app's own "Location is off for Charge & Chew → Open Settings" alert. This is the nag `NativeBridge.locationManagerDidChangeAuthorization` says it avoids. The cause is the page's `locate()`: after any error it retries with high accuracy, even on PERMISSION_DENIED (code 1). That second call reaches `serve()` while the app is `.denied` and fires `onLocationDenied`. The same alert likely also shows on each later launch with no remembered area. The fix is web-only and one line: skip the retry when `err.code === 1`. It changes what happens after a denial, which this brief ruled out, so it is left for a decision.
+
+**Not done / left alone:**
+- A chain **chip** or the **picker** with no location still opens the national list by walk. Only the tile was in scope; the same `nearestTz()` call would fix both.
+- `level2.js` was not rebuilt; it needs an AFDC fetch.
+- The iOS bundle was not synced (`ios/sync-web.sh`).
+
+Screenshots are in `scratchpad/fr/shots/`, as `before-*` / `after-*` pairs:
+- `1-located` (Santa Monica, 2 pm light and 9:30 pm dark)
+- `2-night-375` and `2-night-320` (10:30 pm)
+- `3-pending-1s`, `3-granted`, `3-denied`
+- `4-ihop-noloc`

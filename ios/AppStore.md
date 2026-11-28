@@ -50,6 +50,12 @@ is no longer open: only one reviewSubmission can be open at a time.
 
 ## Next (after 1.1.1)
 
+First-run fixes (2026-11-28, branch director/first-run-2026-11-28). Draft What's New lines:
+> • The welcome screen no longer waits for you to answer the location question.
+> • With location off, tapping a favorite like IHOP lists the ones nearest your time zone instead of a list that starts across the country.
+> • Stations named by a number keep it: "Lot 27", "Phillips 66", "Super 8".
+> • At night the leaving time reads "Tomorrow · morning" on one line.
+
 Small fixes (2026-11-27, branch director/small-fixes-2026-11-27). Draft What's New lines:
 > • Filters always shows first in the chip row, even with your car set.
 > • A planned daytime stop no longer says "Open late" on its card; night stops still say what is likely open when you get there.
