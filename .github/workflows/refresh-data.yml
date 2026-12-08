@@ -54,8 +54,19 @@ jobs:
           fi
           # Toilets, playgrounds, rest areas, malls and highway lines near each charger (stop
           # signals). A committed cache too: a run only fetches the cells new chargers need.
+          # Overpass first, but for 5 minutes at most: it 502'd every request from the runner for
+          # four weeks (2026-11-16 .. 12-07) and its backoff alone took ~47 min of each run.
+          # Whatever it leaves comes from the Geofabrik extracts of just the states those chargers
+          # are in (osmium; one state on disk at a time). If both fail, verify.py warns above 1%
+          # of chargers uncovered and fails only above 3%, so new chargers still ship.
           if [ -f data/amenities.json ]; then
-            python3 data/fetch_amenities.py || echo "::warning::fetch_amenities failed; using the cached data/amenities.json"
+            OVERPASS_BUDGET_S=300 python3 data/fetch_amenities.py || echo "::warning::fetch_amenities failed; filling the rest from Geofabrik extracts"
+            if ! python3 data/amenities_from_pbf.py --fill-missing --dry-run; then
+              { sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool; } > /dev/null \
+                && python3 data/amenities_from_pbf.py --fill-missing --tmp "$RUNNER_TEMP" \
+                || echo "::warning::amenities fallback (Geofabrik extracts) failed or left cells; using what data/amenities.json has"
+              df -h "$RUNNER_TEMP" | tail -1
+            fi
           fi
           python3 data/build_data.py
           # The optional Level 2 layer. Its own guards (count floor, max drop) refuse a bad

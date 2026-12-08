@@ -640,11 +640,14 @@ if _ov_ad:
 _wf = open(os.path.join(HERE, ".github", "workflows", "refresh-data.yml")).read()
 check("fetch_pois.py || true" not in _wf and "fetch_highways.py || true" not in _wf,
       "the refresh workflow swallows fetch failures with || true again")
-# The stop signals' cache is kept by the weekly refresh (gap-fill), loudly when it fails.
-check('python3 data/fetch_amenities.py || echo "::warning::fetch_amenities failed' in _wf
-      and _wf.index("fetch_amenities.py") < _wf.index("python3 data/build_data.py")
+# The stop signals' cache is kept by the weekly refresh (gap-fill), loudly when it fails: Overpass
+# first, on a time budget, then the cells it left from Geofabrik state extracts (no Overpass).
+check(re.search(r'OVERPASS_BUDGET_S=\d{2,3} python3 data/fetch_amenities\.py \|\| echo "::warning::fetch_amenities failed', _wf)
+      and 'python3 data/amenities_from_pbf.py --fill-missing --dry-run' in _wf
+      and '&& python3 data/amenities_from_pbf.py --fill-missing --tmp "$RUNNER_TEMP"' in _wf and "osmium-tool" in _wf
+      and _wf.index("fetch_amenities.py") < _wf.index("--fill-missing") < _wf.index("python3 data/build_data.py")
       and os.path.exists(os.path.join(HERE, "data", "amenities.json")),
-      "the refresh workflow no longer fills data/amenities.json before build_data.py (or the cache is gone)")
+      "the refresh workflow no longer fills data/amenities.json before build_data.py (Overpass on a budget, then the extracts), or the cache is gone")
 _fa = open(os.path.join(HERE, "data", "fetch_amenities.py")).read()
 check('UA = "chargeandchew-data/' in _fa and '"User-Agent": UA' in _fa and "time.sleep(PAUSE)" in _fa
       and "wait = min(wait * 2, 900)" in _fa and "ThreadPool" not in _fa and "concurrent" not in _fa,
@@ -2501,16 +2504,55 @@ check(_sg.get(7) == {"wc": 8, "ra": 1, "pg": 25, "xh": ["Taco Bell"]},
       f"build_data.amenity_signals is wrong for the test charger: {_sg.get(7)} (want wc 8, ra, pg 25, xh Taco Bell only)")
 check(_sg.get(8) == {"wc": 13},
       f"build_data.amenity_signals counts toilets across the motorway (or a far playground / rest area): {_sg.get(8)} (want wc 13)")
-# The cache: complete (no half-done fill), covering the cells of nearly every charger (a failed
-# weekly gap-fill may leave a few new ones out), and readable in its compact form.
+# The cache: complete (no half-done fill), covering the cells of nearly every charger, and
+# readable in its compact form. Over 1% of chargers outside its cells is a warning, over 3% a
+# failure. A charger outside the cells only lacks its quiet signals (restroom likely, playground,
+# across the highway), never shows anything wrong; holding the whole refresh for it froze every
+# new and closed charger for four weeks (2026-11-16 .. 12-07) while Overpass 502'd. Both fills
+# (Overpass, then Geofabrik extracts) failing for weeks on end still stops the refresh, at ~480
+# chargers, after the warning has been on the run page for each of those weeks.
 import fetch_amenities as _fam
 import amenities_from_pbf as _afp
 _AM = _fam.load()
 _ch_all = json.load(open(os.path.join(HERE, "data", "chargers.json")))
 _cells = _fam.cells_of(_AM)
 _unc = sum(1 for _c in _ch_all if _fam.cell_of(_c["lat"], _c["lon"]) not in _cells)
-check("partial" not in _AM and all(k in _AM for k in _fam.KINDS) and _unc <= len(_ch_all) * 0.01,
-      f"data/amenities.json is incomplete: partial={'partial' in _AM}, {_unc} chargers outside its cells")
+check("partial" not in _AM and all(k in _AM for k in _fam.KINDS) and _unc <= len(_ch_all) * 0.03,
+      f"data/amenities.json is incomplete: partial={'partial' in _AM}, {_unc} chargers outside its cells (limit 3%)")
+soft(_unc <= len(_ch_all) * 0.01,
+     f"data/amenities.json misses {_unc} chargers' cells ({100 * _unc / len(_ch_all):.1f}%); both gap-fills failed? Fails above 3%")
+# The fallback fill: a state's chargers map to a Geofabrik extract, the cells it would fill are
+# exactly those chargers' uncovered ones, and Overpass gets no more time than the budget allows.
+_mch = [{"lat": 46.2, "lon": -119.1, "st": "WA"}, {"lat": 45.6, "lon": -122.6, "st": "wa"}, {"lat": 33.4, "lon": -112.0, "st": "AZ"}]
+_mca = {"cells": sorted(_fam.ckey(c) for c in _fam.needed_cells(_mch[2:]))}
+_mmi = _afp.missing(_mch, _mca)
+_nost = sorted({c.get("st") or "" for c in _ch_all} - set(_afp.STATES))
+soft(not _nost, f"chargers in state codes with no Geofabrik extract (the amenities fallback cannot fill them): {_nost}")
+check(set(_mmi) == {"WA"} and _mmi["WA"] == _fam.needed_cells(_mch[:2])
+      and len(_afp.STATES) == 53 and _afp.STATES["DC"] == "district-of-columbia" and _afp.STATES["NH"] == "new-hampshire",
+      f"amenities_from_pbf --fill-missing picks the wrong cells or states, or a state code has no extract: {sorted(_mmi)}")
+import urllib.request as _ur, urllib.error as _ue
+import contextlib as _ctx, io as _io
+_uo, _sl, _dl = _ur.urlopen, _fam.time.sleep, _fam.DEADLINE
+_calls, _slept = [], []
+def _u502(*a, **k):      # a dead Overpass, offline: nothing here may reach the network
+    _calls.append(1)
+    raise _ue.HTTPError(_fam.OVERPASS, 502, "Bad Gateway", {}, None)
+def _nap(t):
+    _slept.append(t)
+    _fam.DEADLINE -= t       # time passes: the budget shrinks instead of the test sleeping
+try:
+    _ur.urlopen, _fam.time.sleep, _fam.DEADLINE = _u502, _nap, _fam.time.time() + 300
+    with _ctx.redirect_stdout(_io.StringIO()):
+        _qr = _fam.query("node(1);out;")
+finally:
+    _ur.urlopen, _fam.time.sleep, _fam.DEADLINE = _uo, _sl, _dl
+import subprocess as _sp
+_bl = _sp.run([sys.executable, "-c", "import fetch_amenities as F; print(F.left())"], cwd=os.path.join(HERE, "data"),
+              env=dict(os.environ, OVERPASS_BUDGET_S="300"), capture_output=True, text=True).stdout.strip()
+check(_bl and _bl != "None" and 250 < float(_bl) <= 300, f"fetch_amenities does not read OVERPASS_BUDGET_S from the environment: {_bl!r}")
+check(_qr is None and 2 <= len(_calls) <= 4 and sum(_slept) <= 300,
+      f"fetch_amenities spends more than OVERPASS_BUDGET_S on a dead Overpass: {len(_calls)} requests, {sum(_slept):.0f} s of waits in a 300 s budget")
 _g = [[40.12345, -100.54321], [40.12399, -100.5], [40.2, -100.49999]]
 check(_fam.decode_line(_fam.encode_line(_g)) == _g, "amenities.json highway encoding does not round-trip")
 # Clipping keeps a long straight motorway segment that crosses a covered cell with no node in
@@ -2908,8 +2950,8 @@ check("table.trip i.ml.meal{color:var(--chew);background:var(--chew-bg);padding:
       "the trip table's meal label is plain amber text, not the app's pill (UI-55)")
 
 print(f"checked data.js, {len(pages)} pages, sitemap, assets")
-for w in warn:
-    print(f"  WARN  {w}")
+for w in warn:   # on the runner, an annotation on the run's page, not a line in a long log
+    print(f"::warning::{w}" if os.environ.get("GITHUB_ACTIONS") else f"  WARN  {w}")
 if fail:
     print("\nFAILED:")
     for f in fail:

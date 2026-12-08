@@ -22,6 +22,11 @@ Overpass time; use the extract.)
 
 Overpass is a shared free service: one request at a time, a named User-Agent, a pause between
 requests, and exponential backoff on 429/502/503/504 or a timeout.
+
+OVERPASS_BUDGET_S (seconds, unset = no limit) caps the whole run's time with Overpass: past it,
+no new request and no further retry. The refresh sets it, because the backoff alone spent ~47 min
+of every weekly run on 502s from the GitHub runner (2026-11/12) before the fallback
+(amenities_from_pbf.py --fill-missing) could start.
 """
 import json, math, os, sys, time, urllib.error, urllib.parse, urllib.request
 
@@ -71,17 +76,30 @@ def ckey(c):
     return "%d,%d" % c
 
 
+_BUDGET = os.environ.get("OVERPASS_BUDGET_S", "").strip()
+DEADLINE = time.time() + float(_BUDGET) if _BUDGET else None
+
+
+def left():
+    """Seconds left of OVERPASS_BUDGET_S (None: no budget)."""
+    return None if DEADLINE is None else DEADLINE - time.time()
+
+
 def query(body, tries=7):
-    """POST one query; back off and retry when Overpass is busy. None after the last try."""
+    """POST one query; back off and retry when Overpass is busy. None after the last try, or
+    once the run's OVERPASS_BUDGET_S is spent."""
     # A modest timeout and memory claim: Overpass schedules queries by what they declare, and a
     # 1 GB / 600 s claim waited behind everyone else and came back 504 again and again.
     q = "[out:json][timeout:240][maxsize:268435456];" + body
     wait = 30
     for attempt in range(tries):
+        if left() is not None and left() < 10:
+            print("    OVERPASS_BUDGET_S spent; giving up", flush=True)
+            return None
         try:
             req = urllib.request.Request(OVERPASS, data=urllib.parse.urlencode({"data": q}).encode(),
                                          headers={"User-Agent": UA})
-            with urllib.request.urlopen(req, timeout=300) as r:
+            with urllib.request.urlopen(req, timeout=300 if left() is None else max(10, min(300, left()))) as r:
                 d = json.load(r)
             if "remark" in d and "error" in str(d.get("remark", "")).lower():
                 raise RuntimeError("Overpass remark: " + str(d["remark"])[:200])
@@ -90,6 +108,9 @@ def query(body, tries=7):
             code = getattr(e, "code", None)
             ra = e.headers.get("Retry-After") if getattr(e, "headers", None) else None
             pause = max(wait, int(ra)) if ra and str(ra).isdigit() else wait
+            if left() is not None and left() < pause + 10:
+                print("    attempt %d failed (%s); OVERPASS_BUDGET_S spent, giving up" % (attempt + 1, code or e), flush=True)
+                return None
             print("    attempt %d failed (%s); retrying in %ds" % (attempt + 1, code or e, pause), flush=True)
             time.sleep(pause)
             wait = min(wait * 2, 900)
