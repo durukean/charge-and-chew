@@ -555,3 +555,23 @@ Screenshots are in `scratchpad/fr/shots/`, as `before-*` / `after-*` pairs:
 - `2-night-375` and `2-night-320` (10:30 pm)
 - `3-pending-1s`, `3-granted`, `3-denied`
 - `4-ihop-noloc`
+
+## Changes made: data refresh fix 2026-12-08
+
+The weekly "Refresh data" workflow failed four weeks running (Nov 16, 23, 30, Dec 7); the live data is still the 2026-11-11 build. Two checks in `verify.py` stopped it.
+
+1. **UI-36 false positive** (`fix: a whole 60-character station name is not "cut"`). The guard guessed "cut mid-word" from a display name's length (exactly 60, ends in a short word). AFDC sent "Kennewick, WA Rechargery Relay @ Circle K - W Clearwater Ave" whole. The build made the same guess: in a chargers.json fetched at 120 characters it still put an ellipsis on every 60-character name.
+   - `build_data.cut_limit()` now tells a 2026-10 file (cut at 60; nothing longer in it) from a current one (cut at 120).
+   - verify now judges a cut from the raw AFDC name in chargers.json, matched by id.
+   - The apostrophe and Tesla-tail parts are unchanged.
+   - 7 mutations: all caught.
+2. **Amenities cache stopped growing** (`fix: the amenities gap-fill no longer depends on Overpass`). Overpass returned 502 to every request from the runner, and the backoff took ~47 min of each run. The 180 new chargers never got their cells.
+   - `fetch_amenities.py` now gets at most `OVERPASS_BUDGET_S` (300 s in CI) for the whole run.
+   - The fallback is `amenities_from_pbf.py --fill-missing`. It fills only the missing cells, from the Geofabrik extracts of only the states those chargers are in (AFDC `st` mapped to Geofabrik slugs, md5-checked). The workflow downloads one state at a time and deletes each file once filtered.
+   - It merges into the cache: kinds only grow, cells are only added (asserted), and nothing is replaced. `--dry-run` decides whether osmium-tool gets installed at all.
+   - The verify threshold now warns above 1% uncovered and fails above 3%. An uncovered charger only lacks its quiet signals and never shows wrong data, so freezing every charger for it cost more than it protected. Both fills failing for weeks still stops the refresh at about 480 chargers, after weekly warnings. On the runner, verify's warnings are now `::warning::` annotations.
+   - Verified locally (no Overpass contact; the budget test is offline):
+     - WA simulation: 41 chargers' 66 cells were removed from a copy of the cache, then refilled in 7 s. Toilets 107/107, playground 111/111, mall 3/3 and rest 4/4 came back identical.
+     - WA+RI+DE run (3 extracts and an osmium merge): 80 cells in 54 s. Two toilets in Hood River, OR, across the river from a WA charger, are left out. This is the known cross-state-line limit. One rest area was deleted in OSM since 11-12.
+   - With the committed chargers.json, the real cache already covers every charger (0 cells missing). The 180 uncovered are in the AFDC list only CI fetches, so the next run fills them.
+   - The rebuilt data.js and pages differed only in date stamps, so they were not committed. Committing them would have claimed "Data as of December 8" for November data.
