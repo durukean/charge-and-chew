@@ -1919,14 +1919,39 @@ _cm = [d for d in re.findall(r"[;{]([a-z-]+):color-mix\(", _css)]
 _cmok = all(re.search(r"\b" + re.escape(d) + r":(?!color-mix)[^;]+;" + re.escape(d) + r":color-mix\(", _css) for d in set(_cm))
 check(_cm and _cmok and len(re.findall(r"(?<![\w-])(color|background):(?!color-mix)[^;{}]+;\1:color-mix\(", _css)) == len(_cm),
       "a color-mix() with no plain fallback before it (B13)")
-# UI-36: station names. No word cut in half at the old 60-character fetch limit, no "Wendy'S",
-# no "- Tesla Supercharger" tail the network line already says. The data, and the functions.
-_nm = [x.get("name", "") for x in D["sites"]]
-_bad36 = [n for n in _nm if (len(n) == 60 and not n.endswith("\u2026") and re.search(r"[A-Za-z]{2}$", n) and re.search(r"(?i)tesla s\w*$|\b\w{1,3}$", n))
-          or re.search(r"[a-z]'[A-Z]\b", n) or re.search(r"\s[-–]\s+Tesla(?:\s+S[a-z]*)?$", n)]
-check(len(_nm) > 10000 and not _bad36, f"{len(_bad36)} station names are cut mid-word, title-cased after an apostrophe or carry the Tesla tail: {_bad36[:3]}")
+# UI-36: station names. No word cut in half by the fetch limit, no "Wendy'S", no "- Tesla
+# Supercharger" tail the network line already says. The data, and the functions.
+# "Cut" is judged from the raw AFDC name the build saw (data/chargers.json, by id), not from the
+# display name's length: a name of exactly 60 characters that AFDC sent whole ("Kennewick, WA
+# Rechargery Relay @ Circle K - W Clearwater Ave") failed the old length guess and froze the
+# weekly refresh (2026-12-07). A raw name was cut when it is exactly as long as the limit
+# fetch_chargers.py cut that file at (build_data.cut_limit: 60 before 2026-11, 120 since); its
+# display name must then end in an ellipsis, unless the cut fell in a Tesla tail that was dropped.
 sys.path.insert(0, os.path.join(HERE, "data"))
 import build_data as _bdm
+_raw36 = {c["id"]: c.get("name") or "" for c in json.load(open(os.path.join(HERE, "data", "chargers.json")))}
+_lim36 = _bdm.cut_limit(_raw36.values())
+def _cut36(name, raw, lim):
+    raw = raw.strip()
+    return len(raw) == lim and not name.endswith("\u2026") and not re.search(r"\s[-–]\s+Tesla(?:\s+S[a-z]*)?$", raw)
+check(_cut36("Lewis & Clark Community College - Weber Workforce Parking Lo", "Lewis & Clark Community College - Weber Workforce Parking Lo", 60)
+      and not _cut36("Lewis & Clark Community College - Weber Workforce Parking\u2026", "Lewis & Clark Community College - Weber Workforce Parking Lo", 60)
+      and not _cut36("Las Vegas, NV - Las Vegas Boulevard South", "Las Vegas, NV - Las Vegas Boulevard South - Tesla Supercharg", 60)
+      and not _cut36("Kennewick, WA Rechargery Relay @ Circle K - W Clearwater Ave", "Kennewick, WA Rechargery Relay @ Circle K - W Clearwater Ave", 120)
+      and _cut36("A" * 72 + " B", "A" * 120, 120)
+      and _bdm.cut_limit(["x" * 60, "y"]) == 60 and _bdm.cut_limit(["x" * 60, "y" * 61]) == 120,
+      "the UI-36 cut-name test itself is wrong (judges by length, or misses a real cut)")
+_mk36 = lambda i, n: {"id": i, "name": n, "lat": 46.2 + i, "lon": -119.1, "st": "WA", "city": "K", "street": "x", "net": "IONNA", "kw": 400, "stalls": 6, "conn": 1}
+_k36 = "Kennewick, WA  Rechargery Relay @ Circle K - W Clearwater Av"
+_n120 = [x["name"] for x in _bdm.clean([_mk36(1, _k36), _mk36(2, "Somewhere with a name longer than sixty characters, as AFDC sends it")])[0]]
+_n60 = [x["name"] for x in _bdm.clean([_mk36(1, _k36)])[0]]
+check(_n120[0] == "Kennewick, WA Rechargery Relay @ Circle K - W Clearwater Av" and _n60 == ["Kennewick, WA Rechargery Relay @ Circle K - W Clearwater\u2026"],
+      f"build_data cuts a whole 60-character name in a chargers.json fetched at 120, or keeps a cut one from a 60 file: {_n120[:1]} {_n60}")
+_nm = [x.get("name", "") for x in D["sites"]]
+_bad36 = [x.get("name", "") for x in D["sites"] if _cut36(x.get("name", ""), _raw36.get(x["id"], ""), _lim36)]
+_bad36 += [n for n in _nm if re.search(r"[a-z]'[A-Z]\b", n) or re.search(r"\s[-–]\s+Tesla(?:\s+S[a-z]*)?$", n)]
+check(len(_nm) > 10000 and sum(x["id"] in _raw36 for x in D["sites"]) > 0.99 * len(_nm) and not _bad36,
+      f"{len(_bad36)} station names are cut mid-word, title-cased after an apostrophe or carry the Tesla tail: {_bad36[:3]}")
 check(_bdm.title_case("WENDY'S NODAK EV") == "Wendy's Nodak Ev" and _bdm.title_case("O'REILLY AUTO") == "O'Reilly Auto"
       and _bdm.pretty_name("LOVE'S TRAVEL STOP 374") .startswith("Love's")
       and _bdm.display_name("Barstow, CA - 1503 East Main Street - Tesla Supercharger", "Tesla Supercharger", False) == "Barstow, CA - 1503 East Main Street"

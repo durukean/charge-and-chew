@@ -89,8 +89,17 @@ _CODE_TAIL = _re.compile(r'\s+(?:DCFC|DC\s?FAST|EVSE|STATION|CHARGER|PORT)?\s*'
 
 NAME_MAX = 72
 # fetch_chargers.py cut every name at 60 characters until 2026-11 (UI-36): 184 names ended
-# mid-word ("... - Tesla Supercharg", "... Parking Lo"). A name of exactly that length was cut.
+# mid-word ("... - Tesla Supercharg", "... Parking Lo"). In a chargers.json from then, a name of
+# exactly that length was cut. Since then it keeps 120, and a name of exactly 60 is AFDC's own
+# ("Kennewick, WA Rechargery Relay @ Circle K - W Clearwater Av"): cut_limit() tells them apart.
 OLD_CUT = 60
+FETCH_CUT = 120
+
+
+def cut_limit(names):
+    """The length fetch_chargers.py cut this chargers.json's names at: 60 for a file from before
+    2026-11 (no name longer than that), else 120. A raw name of exactly this length was cut."""
+    return OLD_CUT if all(len((n or "").strip()) <= OLD_CUT for n in names) else FETCH_CUT
 
 def title_case(n):
     """str.title() without its apostrophe bug: "WENDY'S" -> "Wendy's", not "Wendy'S" (UI-36).
@@ -252,6 +261,7 @@ def clean(sites):
     """Drop unusable rows, de-duplicate co-located listings, tidy names, flag dealerships."""
     stats = dict(start=len(sites), low_kw=0, truck=0, private=0, dup=0, renamed=0, dealer=0, unnamed=0)
     kept = []
+    limit = cut_limit(s.get("name") for s in sites)
     for s in sites:
         if s.get("net") in TRUCK_NETS:
             stats["truck"] += 1; continue
@@ -261,7 +271,7 @@ def clean(sites):
             stats["private"] += 1; continue
         # tidy the name BEFORE de-duplicating: "PIE AE AUSTIN HS DCFC1" and "...DCFC2" are the
         # same site, and only look identical once the trailing cabinet code is stripped
-        s["_cut"] = len((s.get("name") or "").strip()) == OLD_CUT
+        s["_cut"] = len((s.get("name") or "").strip()) == limit
         s["_raw"] = s.get("name") or ""
         pn = pretty_name(s.get("name", ""))
         if pn != s.get("name"):
