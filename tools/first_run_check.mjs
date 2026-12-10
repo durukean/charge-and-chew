@@ -29,7 +29,12 @@ const GEO = (state, answer) => `(() => { const cbs = []; let ans = ${JSON.string
     : er && er({ code: 1, message: 'denied', PERMISSION_DENIED: 1 })); };
   window.__geo = { asked: 0, grant: (la, lo) => { ans = { ok: 1, la, lo }; fire(); }, deny: () => { ans = { ok: 0 }; fire(); } };
   navigator.geolocation.getCurrentPosition = (ok, er) => { window.__geo.asked++; cbs.push([ok, er]); setTimeout(fire, 5); };
-  if (navigator.permissions) navigator.permissions.query = () => Promise.resolve({ state: ${JSON.stringify(state)} }); })();`;
+  if (navigator.permissions) navigator.permissions.query = () => { window.__geo.qAt = performance.now(); return Promise.resolve({ state: ${JSON.stringify(state)} }); }; })();`;
+/* When the welcome card first showed, on the page's own clock: a check "no card yet at 600 ms"
+   timed from outside failed whenever a loaded machine was slow to get there (2026-12-10). */
+const HERO_AT = `new MutationObserver((_, o) => { const h = document.getElementById('hero');
+  if (h && h.classList.contains('show')) { window.__heroAt = performance.now(); o.disconnect(); } })
+  .observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] });`;
 // The iOS shell: its message handler, which is how the page knows it is in the app.
 const NATIVE = `window.__ccMsgs = []; window.webkit = { messageHandlers: { cc: { postMessage: m => window.__ccMsgs.push(m) } } };`;
 const HERO = `({ hero: document.getElementById('hero').classList.contains('show'), fromPh: document.getElementById('heroFrom').placeholder,
@@ -49,6 +54,10 @@ const LEAVE = `(async () => { for (let i = 0; i < 80 && !document.getElementById
     m: (ls.querySelector('option[value="m"]') || {}).textContent || '',
     one: new Set([...bl.children].map(e => { const b = e.getBoundingClientRect(); return Math.round(b.top + b.height / 2); })).size === 1,
     overflow: document.documentElement.scrollWidth > innerWidth }; })()`;
+
+// What the list shows: sort, toast, and the state of its first five rows.
+const NEAREST = `({ sort: document.getElementById('sortLbl').textContent, toast: document.getElementById('toast').textContent,
+  rows: [...document.querySelectorAll('#list .row')].slice(0, 5).map(r => (r.textContent.match(/ · ([^·]+), ([A-Z]{2})\\s*$/) || [])[2] || r.textContent.slice(-4)) })`;
 
 /* [name, page options, steps]. A step is [ms to wait, expression, check(value) -> '' or why]. */
 const CASES = [
@@ -70,8 +79,9 @@ const CASES = [
     [900, HERO, v => v.hero && v.ex ? '' : `already refused: ${JSON.stringify(v)}`]]],
   // The iOS app: WebKit's permission state is not CoreLocation's, so a short grace, not 9 s.
   ['iOS app, system sheet up', { geo: GEO('prompt'), native: true }, [
-    [600, HERO, v => !v.hero ? '' : 'the card came before the grace (an allowed app answers in it)'],
-    [1600, HERO, v => v.hero ? '' : 'no card 2.2 s into a first run with the location sheet up']]],
+    [2200, `({ at: window.__heroAt, q: window.__geo.qAt })`, v => v.at && v.q && v.at - v.q >= 1400 ? ''
+      : v.at ? `the card came ${Math.round(v.at - v.q)} ms after the permission check, before the 1.5 s grace (an allowed app answers in it)`
+      : 'no card 2.2 s into a first run with the location sheet up']]],
   // WebKit's own state says nothing about CoreLocation: even "granted" there, the sheet may be up.
   ['iOS app, sheet up, WebKit says granted', { geo: GEO('granted'), native: true }, [
     [2200, HERO, v => v.hero ? '' : 'no card 2.2 s into a first run with the location sheet up (WebKit said granted)']]],
@@ -81,10 +91,18 @@ const CASES = [
   // national list by walk that opened in Carbondale, IL.
   ['no location: IHOP tile', { geo: GEO('denied') }, [
     [900, `(document.querySelector('#hero.show .heropick[data-k="IHOP"]').click(), 1)`, () => ''],
-    [900, `({ sort: document.getElementById('sortLbl').textContent, toast: document.getElementById('toast').textContent,
-        rows: [...document.querySelectorAll('#list .row')].slice(0, 5).map(r => (r.textContent.match(/ · ([^·]+), ([A-Z]{2})\\s*$/) || [])[2] || r.textContent.slice(-4)) })`,
+    [900, NEAREST,
       v => v.sort === 'Nearest' && /time zone/.test(v.toast) && v.rows.length === 5 && v.rows.every(s => s === 'CA')
         ? '' : `IHOP with no location: ${JSON.stringify(v)} (want nearest Los Angeles, all CA)`]]],
+  // The same from a chain chip, the "Any food" chip and the All-chains picker, after the card
+  // is closed ("Just explore the map"): they opened the national list by walk.
+  ...[['chain chip', `document.querySelector('#chips .chip[data-k="Starbucks"]').click()`, 'Starbucks'],
+      ['Any food chip', `document.querySelector('#catchips .chip[data-cat="food"]').click()`, 'food'],
+      ['picker', `(document.getElementById('moreChip').click(), document.querySelector('#pkGrid [data-k="IHOP"]').click(), document.getElementById('pkDone').click())`, 'IHOP'],
+     ].map(([how, click, what]) => [`no location: ${how}`, { geo: GEO('denied') }, [
+    [900, `(document.getElementById('heroSkip').click(), ${click}, 1)`, () => ''],
+    [900, NEAREST, v => v.sort === 'Nearest' && v.toast.includes(`${what} stops nearest your time zone`) && v.rows.length === 5 && v.rows.every(s => s === 'CA')
+      ? '' : `${how} with no location: ${JSON.stringify(v)} (want nearest Los Angeles, all CA)`]]]),
   // A drive planned at 10:30 pm on a phone: "Tomorrow" beside "morning", on one line.
   ...[375, 320].map(w => [`night drive, leaving row at ${w} px`, { w, at: '2026-11-27T22:30:00-08:00', seed: ROUTE, path: `/?from=${A}&to=${B}&nosw=1` }, [
     [1500, LEAVE, v => v && v.day === 'Tomorrow' && v.value === 'm' && v.time === 'morning' && v.one && !v.overflow
@@ -126,6 +144,7 @@ async function main() {
         class D extends RD { constructor(...a) { if (a.length) super(...a); else super(RD.now() + off); } static now() { return RD.now() + off; } } window.Date = D; })();`);
       if (o.native) await add(NATIVE);
       await add(o.geo || GEO('denied'));
+      await add(HERO_AT);
       await add(`window.__errs = []; addEventListener('error', e => __errs.push(String(e.message)));`);
       // A first visit: nothing stored (and the drive's road, when the case has one).
       await add(`if (!sessionStorage.__seeded) { sessionStorage.__seeded = 1; localStorage.clear(); ${o.seed || ''} }`);

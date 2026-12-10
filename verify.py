@@ -316,10 +316,16 @@ check(re.search(r"(?m)^    if \(state === 'prompt' && !NATIVE\) fail\(\);$", _ht
       "the welcome card waits on the location prompt again (first-run 2026-11-28)")
 # A chain tile with no location lists the nearest to the visitor's time zone, as the search box
 # does, not the national list by walk that opened in Carbondale, IL (first-run 2026-11-28).
-check(re.search(r"(?m)^  if \(!center && !route\) \{ nearestTz\(\); syncUrl\(\); return; \}$", _html) is not None
+check(re.search(r"(?m)^  if \(nowhere\(\)\) \{ nearestTz\(\); syncUrl\(\); return; \}$", _html) is not None
+      and re.search(r"(?m)^const nowhere = \(\) => !center && !route && !stateScope;", _html) is not None
       and re.search(r"(?m)^    if \(opts\.silentDeny && active\.size\) return nearestTz\(\);$", _html) is not None
       and re.search(r"(?m)^  softOrigin = tzOrigin\(\); sortBy = 'dist';", _html) is not None,
       "a chain tile with no location opens the national list again (first-run 2026-11-28)")
+# ...and so do a chain chip, an "Any food/store" chip and the All-chains picker (2026-12-10).
+check(re.search(r"(?m)^    if \(anyCat && nowhere\(\)\) \{ nearestTz\(\); syncUrl\(\); return; \}$", _html) is not None
+      and re.search(r"(?m)^    if \(active\.has\(k\) && nowhere\(\)\) \{ nearestTz\(\); syncUrl\(\); return; \}", _html) is not None
+      and re.search(r"(?m)^  if \(active\.size && nowhere\(\)\) nearestTz\(\);$", _html) is not None,
+      "a chain chip, category chip or the picker with no location opens the national list again (2026-12-10)")
 # Two marks on the map, not a colour per network: Tesla's T disc and one green for the rest.
 check(re.search(r"markOf\(s\) \? new MarkMarker\(", _html) is not None
       and "'Tesla Supercharger': { bg: '#e31937'" in _html and "ctx.fill(mk.p2d" in _html,

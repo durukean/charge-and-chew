@@ -2744,10 +2744,13 @@ function anyNear() {
    wrong search. The search box ("ihop" with location refused) and a welcome-card tile both come
    here; a tile used to open the national list by walk, which started in Carbondale, IL
    (first-run 2026-11-28). A position that arrives later re-sorts around it (center wins). */
+const nowhere = () => !center && !route && !stateScope;   // no area to list a chain in
 function nearestTz() {
   const say = k => k === 'Ice cream shop' ? 'ice cream' : k;   // a category reads as words
-  const what = [...active].map(say).join(' or ');
-  toast(`No location — showing ${what} stops nearest your time zone. Add a city, e.g. "${say([...active][0]).toLowerCase()} in Austin"`);
+  // A chain chip, the picker or a tile names chains; "Any food" / "Any store" names a kind.
+  const what = active.size ? [...active].map(say).join(' or ') : anyCat === 'store' ? 'store' : 'food';
+  const eg = active.size ? say([...active][0]).toLowerCase() : what;
+  toast(`No location — showing ${what} stops nearest your time zone. Add a city, e.g. "${eg} in Austin"`);
   softOrigin = tzOrigin(); sortBy = 'dist'; $('sortLbl').textContent = SORT_LABEL.dist;
   render(); setSheet('mid');
   // Frame the nearest results, not the whole country.
@@ -2992,6 +2995,9 @@ function renderChips(keep) {
     const k = c.dataset.cat;
     anyCat = anyCat === k ? null : k;
     if (anyCat) { active.clear(); track('anycat', anyCat); }
+    /* With no area, the nearest to the visitor's time zone, as a welcome-card tile does: the
+       national list by walk opened in another state (Carbondale, IL for a Californian). */
+    if (anyCat && nowhere()) { nearestTz(); syncUrl(); return; }
     render(); syncUrl();
     if (anyCat && !route) { setSheet('mid'); if (!center) fitToResults(); }
   });
@@ -2999,6 +3005,7 @@ function renderChips(keep) {
     const k = c.dataset.k;
     active.has(k) ? active.delete(k) : active.add(k);
     if (active.has(k)) { anyCat = null; track('chain', k); }
+    if (active.has(k) && nowhere()) { nearestTz(); syncUrl(); return; }   // as the category chips
     render(); syncUrl();
   });
   $('moreChip').onclick = openPicker;
@@ -3514,7 +3521,9 @@ function drawPicker() {
 $('pkSearch').oninput = drawPicker;
 function closePicker() {
   $('picker').classList.remove('show');
-  if (active.size && !route) { setSheet('mid'); if (!center) fitToResults(); }
+  // Each pick re-rendered already; with no area the closed picker lists the nearest, as a chip.
+  if (active.size && nowhere()) nearestTz();
+  else if (active.size && !route) { setSheet('mid'); if (!center) fitToResults(); }
 }
 $('pkClose').onclick = $('pkDone').onclick = closePicker;
 $('pkClear').onclick = () => { active.clear(); anyCat = null; drawPicker(); render(); syncUrl(); };
@@ -7883,7 +7892,7 @@ function selectChain(k) {
   active.add(k); hideHero();
   cat = 'all';
   $('savedChip').classList.remove('on');
-  if (!center && !route) { nearestTz(); syncUrl(); return; }
+  if (nowhere()) { nearestTz(); syncUrl(); return; }
   render(); syncUrl(); setSheet('mid'); fitToResults();
 }
 /* Examples for a visitor we cannot locate, instead of a national list with no job: one tap
@@ -8251,7 +8260,7 @@ if (matchMedia('(display-mode: standalone)').matches || q.get('src') === 'pwa') 
 if (!navigator.onLine) track('offline-use');
 
 /* The shell this page belongs to: sw.js's VERSION (verify.py keeps the two equal). */
-const SW_VER = 'cc-v57';
+const SW_VER = 'cc-v58';
 if ('serviceWorker' in navigator && q.get('nosw') !== '1' && !NATIVE) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').then(reg => {
