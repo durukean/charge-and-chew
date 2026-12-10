@@ -575,3 +575,10 @@ The weekly "Refresh data" workflow failed four weeks running (Nov 16, 23, 30, De
      - WA+RI+DE run (3 extracts and an osmium merge): 80 cells in 54 s. Two toilets in Hood River, OR, across the river from a WA charger, are left out. This is the known cross-state-line limit. One rest area was deleted in OSM since 11-12.
    - With the committed chargers.json, the real cache already covers every charger (0 cells missing). The 180 uncovered are in the AFDC list only CI fetches, so the next run fills them.
    - The rebuilt data.js and pages differed only in date stamps, so they were not committed. Committing them would have claimed "Data as of December 8" for November data.
+
+## Changes made: 2026-12-10
+
+- **Data refresh proved on the runner** (run 48025492559, `97e90b5ce4 Data refresh 2026-12-08`). Overpass gave 502 again and stopped at its 300 s budget. The Geofabrik fallback filled all 738 missing cells from 39 state extracts in ~70 min; nothing was left missing and verify passed. The data now holds 14,085 chargers. The run took 1 h 36 min of the 180-min limit; it was a one-time catch-up after four missed weeks. The Kennewick name is whole on the live site. iOS picks the data up via `DataUpdater` (same `fmt` 1, newer `generated`).
+- **`6c215ca47c`**: with no area (no location, route or state), a chain chip, an "Any food/store" chip and the All-chains picker now list the nearest to the visitor's time zone, as a welcome tile does (`nowhere()` + `nearestTz()`). Before, they opened the national list by walk. `first_run_check` has 3 new cases. Its iOS grace case is now timed on the page's own clock: it had flaked twice under load. Guards were mutation-tested: 4 for verify, 5 for first_run. SW `cc-v58`.
+- The full suites were run on the new data: trip_plan_check 152/152, search_audit 277/277, breaks_check all pass.
+- Still open (known limit): a cell across a state line is filled only from the charger's own state's extract.
