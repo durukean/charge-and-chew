@@ -595,7 +595,7 @@ html.native .splash-mark svg{width:96px;height:96px}
 #icGo{background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:var(--fs-s);
   padding:9px 14px;border-radius:10px;min-height:38px}
 #icNo{color:var(--dim);font-size:var(--fs-xs);font-weight:600;padding:9px 8px;min-height:38px}
-@media(min-width:900px){#installCard{left:auto;right:16px;max-width:390px}}
+@media(min-width:700px){#installCard{left:auto;right:16px;max-width:390px}}
 /* Search examples. The app can look up any shop type or brand live, but nothing on screen
    said so — the placeholder only ever showed a chain, so nobody would think to type
    "tire shop". Teaching by example beats explaining. */
@@ -612,10 +612,10 @@ html.native .splash-mark svg{width:96px;height:96px}
 @media(hover:hover){#sugg button:hover{background:var(--surface2)}}
 #sugg button i{font-style:normal;font-size:15px;width:20px;text-align:center;flex-shrink:0}
 #sugg button small{color:var(--dim2);font-weight:500;font-size:var(--fs-xs);margin-left:auto;flex-shrink:0}
-/* Up to 899 px: the phone layout runs until wideLayout() switches to the sidebar at 900, so the
+/* Up to 699 px: the phone layout runs until wideLayout() switches to the sidebar at 700, so the
    phone styles must too. At 760 the 761-899 band (every iPad in portrait but the mini) ran the
    phone layout without them: map buttons on the search bar and route card, no gutter (UI-27). */
-@media(max-width:899px){
+@media(max-width:699px){
   #app.popup-open .mapctl{opacity:0;pointer-events:none;transition:opacity .15s}
   /* Anchored to the BOTTOM of the overlay, not the bottom of the map. The overlay grows --
      car bar, route panel, centre card -- and the map shrinks as the sheet rises, and the
@@ -724,7 +724,7 @@ html.native .splash-mark svg{width:96px;height:96px}
 /* Every start on a phone ends with the sheet at mid height. Painting it collapsed first and
    growing it once the data arrived moved the whole map and its buttons: a 0.16 layout shift
    on every load, above the 0.1 "good" line. Start where it will end up. */
-@media (max-width:899px){#sheet{height:40vh;height:40dvh}}
+@media (max-width:699px){#sheet{height:40vh;height:40dvh}}
 .handle{padding:9px 0 5px;display:grid;place-items:center;cursor:grab;flex-shrink:0;width:100%}
 .handle:focus-visible{outline-offset:-3px;border-radius:10px}
 /* For screen readers only: the results had no heading at all to jump to. */
@@ -1215,8 +1215,13 @@ html.bigtext .pp-links a,html.bigtext .pp-links .pp-morebtn,html.bigtext .pp-lin
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #toast.top{bottom:auto;top:calc(env(safe-area-inset-top) + 16px)}
 
-/* ═══ wide screens: sidebar + map (also how the Tesla in-car browser sees it) ═══ */
-@media(min-width:900px){
+/* ═══ wide screens: sidebar + map (also how the Tesla in-car browser sees it) ═══
+   From 700 px, not 900: every iPad in portrait (768, 810, 820, 834) got the phone layout
+   stretched across the screen -- the route card 734 px wide with "Edit" 700 px from the trip,
+   the break chevrons 700 px from their text, a 40% sheet under a 600 px map (UI-64, UI-18).
+   Between 700 and 899 the sidebar is a little narrower, so the map keeps over half the width. */
+@media(min-width:700px) and (max-width:899px){ #app{--side:360px} }
+@media(min-width:700px){
   #app{display:grid;grid-template-columns:var(--side,400px) 1fr;grid-template-rows:auto minmax(0,1fr);
     height:100%}
   .overlay-top{position:static;grid-column:1;grid-row:1;padding:14px var(--gutter) 10px;background:var(--surface);
@@ -1239,6 +1244,8 @@ html.bigtext .pp-links a,html.bigtext .pp-links .pp-morebtn,html.bigtext .pp-lin
 
   #mapWrap{grid-column:2;grid-row:1 / span 2}
   .mapctl{bottom:22px;right:18px}
+  /* Clear of the map's credit, which reaches under it on a 1024 px screen (5 px overlap). */
+  #legend{bottom:24px}
   #pinHint{top:18px}
 
   /* the sidebar is the app's spine on desktop — give the list real estate */
@@ -1247,10 +1254,13 @@ html.bigtext .pp-links a,html.bigtext .pp-links .pp-morebtn,html.bigtext .pp-lin
   .pk{max-width:560px;max-height:78vh;border-radius:20px;border-bottom:1px solid var(--line)}
 }
 @media(min-width:1500px){ #app{--side:440px} }
+/* Beside the narrower sidebar the map is 400-540 px wide, so the map's credit takes two lines:
+   the legend and the button column stand clear of it. */
+@media(min-width:700px) and (max-width:899px){ #legend{bottom:44px} .mapctl{bottom:44px} }
 /* The phone rule that keeps the area card clear of the floating map buttons does not apply
    beside a sidebar -- and car mode forces the touch rules on, which squeezed the card to
    "Los Angeles, ..." on the car's screen. */
-@media(min-width:900px){ #centerCard.show{margin-right:0!important} }
+@media(min-width:700px){ #centerCard.show{margin-right:0!important} }
 
 /* touch screens (phones, and the Tesla centre screen): bigger hit areas */
 @media(pointer:coarse){
@@ -1322,7 +1332,7 @@ html.car{--accent:#3e6ae1;--accent-ink:#fff;--bg:#e9eaec;--surface:#fff;--surfac
 html.car[data-theme="dark"]{--accent:#5b83ef;--accent-ink:#fff;--bg:#0f1012;--surface:#1c1d20;--surface2:#25272b;
   --surface3:#2e3035;--line:#2a2c30;--line2:#3a3d42;--txt:#f1f2f4;--dim:#a8abb1;--dim2:#8e9197;
   --sh:0 10px 34px rgba(0,0,0,.5);--sh2:0 3px 14px rgba(0,0,0,.4)}
-@media(min-width:900px){
+@media(min-width:700px){
   /* The panel is a card inset from the edges, as the car's navigation card is. */
   html.car #app{background:var(--bg)}
   html.car .overlay-top{margin:14px 0 0 14px;border:0;border-radius:22px 22px 0 0;padding:16px 16px 10px}
@@ -3529,7 +3539,7 @@ function sheetPx(s) {
      half, and one full result plus the start of the next still show; drag up for more. */
   return Math.round(h * (phoneLayout ? 0.40 : window.innerWidth >= 760 ? 0.38 : 0.44));
 }
-const wideLayout = () => window.matchMedia('(min-width:900px)').matches;
+const wideLayout = () => window.matchMedia('(min-width:700px)').matches;
 
 /* ───────── phone layout ─────────
    On a phone the control surface is the bottom sheet, the way Apple Maps and Google Maps do
@@ -8202,10 +8212,10 @@ function settleFit(getBounds, padding, maxZoom, tries = 0) {
          mean stopping above it. Whichever draws the frame larger wins. Reserving the side on a
          375 px phone cost the national view a half step: the lower 48 drawn 233 px wide, with
          Mexico and Bogota filling the map under it (UI-68). Above the column it is 330. Phones
-         only: beside the sidebar the column is four buttons tall, and stopping above it pushed
-         LA -> Vegas into the map's top corner. */
+         and maps much taller than wide (an iPad's beside the sidebar): on a landscape map the column
+         is four buttons tall, and stopping above it pushed LA -> Vegas into the map's top corner. */
       const ctlH = cb && cb.height ? Math.max(0, Math.round(mapBox.bottom - cb.top)) : 0;
-      if (!wideLayout() && ctlW && ctlH) {
+      if ((!wideLayout() || sz.y > sz.x * 1.5) && ctlW && ctlH) {
         const above = { paddingTopLeft: o.paddingTopLeft, paddingBottomRight: [padding[0], Math.max(padding[1], ctlH + 6)], animate: false };
         const zoomFor = p => map.getBoundsZoom(b, false, L.point(p.paddingTopLeft).add(p.paddingBottomRight));
         if (zoomFor(above) > zoomFor(o) && (!maxZoom || zoomFor(o) < maxZoom)) o = above;

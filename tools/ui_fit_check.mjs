@@ -119,6 +119,24 @@ const CASES = [
       [100, `(() => { const i = document.getElementById('placeIn'); i.focus(); i.value = 'starbucks'; i.dispatchEvent(new Event('input', { bubbles: true }));
         i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return 1; })()`, () => ''],
       [1500, `document.getElementById('sheetTitle').textContent`, v => /Starbucks on route/.test(v) ? '' : `searching Starbucks on the drive gave "${v}"`]]]),
+  // UI-64 / UI-18: an iPad in portrait got the phone layout stretched to 768 px (the route card
+  // 734 px wide, "Edit" 700 px from the trip). From 700 px the sidebar: the drive's card in a
+  // 360 px column, the map over half the screen, nothing past the column's edge, every quick chip
+  // in view. 699 px is still the phone. Touch devices, as the iPads are.
+  ...[[768, 1024], [820, 1180], [1024, 768]].map(([w, h]) =>
+    [`tablet ${w}x${h}: the sidebar`, { w, h, seed: `localStorage.setItem('cc_hero', '0');` + LV.seed, path: LV.path }, [
+      [2500, `(() => { const ot = document.getElementById('overlayTop').getBoundingClientRect(), m = window.__ccMap.getContainer().getBoundingClientRect();
+        const card = document.getElementById('routePanel').getBoundingClientRect(), side = document.getElementById('sheet').getBoundingClientRect();
+        const past = [...document.querySelectorAll('#overlayTop *, #sheet *')].filter(e => { const b = e.getBoundingClientRect(); return b.width && b.right > side.right + 1 && getComputedStyle(e).position !== 'fixed'; })
+          .filter(e => !e.closest('#chips') && !e.closest('.leaflet-popup')).map(e => e.id || e.className).slice(0, 4);
+        const cr = document.querySelector('.leaflet-control-attribution').getBoundingClientRect();
+        const clear = ['.mapctl', '#legend'].every(q => { const e = document.querySelector(q), b = e && e.getBoundingClientRect();
+          return !b || !b.height || b.bottom <= cr.top + 1 || b.right <= cr.left || b.left >= cr.right; });
+        return { phone: document.getElementById('app').classList.contains('phone'), card: Math.round(card.width), map: +(m.width / innerWidth).toFixed(2), past, clear }; })()`,
+        v => !v.phone && v.card <= 400 && v.map >= 0.5 && !v.past.length && v.clear ? '' : `tablet ${JSON.stringify(v)} (want the sidebar, a card <= 400 px, the map >= half, nothing past the column, the buttons and legend above the map's credit)`],
+      [100, CHIPS_FIT, v => v.shown === v.quick && v.more && v.h <= 4 * 44 + 3 * 7 + 10 ? '' : `chips ${JSON.stringify(v)} (want every quick chip and + All chains in view, <= 4 lines)`]]]),
+  ['phone at 699 px stays the phone', { w: 699, h: 900, seed: `localStorage.setItem('cc_hero', '0');` }, [
+    [1500, `document.getElementById('app').classList.contains('phone')`, v => v === true ? '' : 'the phone layout ends before 700 px']]],
   // UI-58/59: food before the set-up line; speed, stalls and 24h on one line; the network under it.
   ['stop card 320x568: a place shows', { w: 320, h: 568, path: '/?stop=102008&nosw=1' }, [
     [1500, CARD, v => v && v.shown >= 1 && v.name && v.foodFirst && v.line1 && v.netBelow ? '' : `card ${JSON.stringify(v)}`]]],

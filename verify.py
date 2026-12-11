@@ -930,7 +930,7 @@ check("const BASEMAPS = window.CC_BASEMAPS;" in _html and _html.count("World_Lig
       "tile URLs are defined twice again (early script and app) and can drift apart")
 check("if (window.__ccEarlyTiles) { window.__ccEarlyTiles.forEach(l => map.removeLayer(l));" in _html,
       "the early tile layers are never removed — two base layers stack")
-check(re.search(r"@media \(max-width:899px\)\{#sheet\{height:40vh", _html) is not None
+check(re.search(r"@media \(max-width:699px\)\{#sheet\{height:40vh", _html) is not None
       and "let sheetState = 'mid';" in _html,
       "the phone sheet starts collapsed and jumps open again (a 0.16 layout shift on every load)")
 
@@ -2242,10 +2242,12 @@ check(_html.count("localStorage.setItem('cc_filters'") == 1
 check(".pp-links{position:sticky;bottom:0;z-index:2;background:var(--surface);" in _html
       and ".leaflet-popup-content .ui-i,.leaflet-popup-content svg{z-index:auto}" in _html and ".pp-links::before{content:''" in _html,
       "the stop card's Directions/More row scrolls out of view again on a phone (UI-26)")
-# UI-27: the phone styles cover every width the phone layout runs at (wideLayout() is 900 px).
-check("const wideLayout = () => window.matchMedia('(min-width:900px)').matches;" in _html
-      and "@media(max-width:899px){\n  #app.popup-open .mapctl" in _html and "@media(max-width:760px)" not in _html
-      and "@media(min-width:900px){#installCard" in _html,
+# UI-27: the phone styles cover every width the phone layout runs at (wideLayout() is 700 px
+# since UI-64; it was 900). One breakpoint, everywhere.
+check("const wideLayout = () => window.matchMedia('(min-width:700px)').matches;" in _html
+      and "@media(max-width:699px){\n  #app.popup-open .mapctl" in _html and "@media(max-width:760px)" not in _html
+      and "@media(min-width:700px){#installCard" in _html
+      and not re.search(r"@media ?\((min-width:900px|max-width:899px)\)", _html),
       "the phone CSS breakpoint no longer matches wideLayout(): 761-899 px (iPad portrait) runs the phone layout unstyled")
 # UI-28: the welcome card fits at 320 px.
 check(".herogrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))" in _html
@@ -3131,9 +3133,9 @@ check(_live("row.classList.toggle('scrolled', sc.scrollLeft > 2);") and _live("c
 
 # ---- Batch G (layout) ----
 # UI-68: a fit may stop above the map's button column instead of beside it -- on phones only.
-check(_live("if (!wideLayout() && ctlW && ctlH) {")
+check(_live("if ((!wideLayout() || sz.y > sz.x * 1.5) && ctlW && ctlH) {")
       and _live("if (zoomFor(above) > zoomFor(o) && (!maxZoom || zoomFor(o) < maxZoom)) o = above;"),
-      "a phone fit keeps clear of the button column only by its side again (UI-68: the lower 48 drawn 62% wide), or the sidebar map does it too")
+      "a phone fit keeps clear of the button column only by its side again (UI-68: the lower 48 drawn 62% wide), or a landscape sidebar map does it too")
 
 print(f"checked data.js, {len(pages)} pages, sitemap, assets")
 for w in warn:   # on the runner, an annotation on the run's page, not a line in a long log
