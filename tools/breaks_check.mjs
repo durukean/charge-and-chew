@@ -293,6 +293,17 @@ function calEvents(ics) {
 }
 // Every case: stops in time order (within a zone this is plain order), a meal at a meal place.
 const ALWAYS = [
+  /* The subtitle in plain words (design #8): "3 stops · lunch and dinner", or with no meal on the
+     drive "dinner after you arrive"; never the planner's "about every 1.8 h of driving". */
+  r => {
+    const n = r.stops.length, ms = [...new Set(meals(r).map(m => m.toLowerCase()))];
+    const head = n ? `${n} stop${n === 1 ? '' : 's'}` : '';
+    if (/about every|h of driving/.test(r.sub)) return `subtitle "${r.sub}" (planner language)`;
+    if (head && !r.sub.startsWith(head)) return `subtitle "${r.sub}" (want it to start "${head}")`;
+    if (ms.length && !ms.every(m => r.sub.includes(m))) return `subtitle "${r.sub}" (want the meals ${ms})`;
+    if (!ms.length && /^(breakfast|lunch|dinner)/.test(r.sub.replace(head + ' · ', '')) && !/ after you arrive$/.test(r.sub)) return `subtitle "${r.sub}"`;
+    return '';
+  },
   r => r.stops.every(s => s.label !== 'Breakfast' || !NO_BREAKFAST.includes(s.chain)) ? '' : 'breakfast at a place with no breakfast',
   r => r.stops.every(s => !/^(Lunch|Dinner)/.test(s.label) || !NOT_A_MEAL.includes(s.chain)) ? '' : 'lunch or dinner at a coffee/ice cream place',
   r => r.stops.every((s, i) => !i || s.mile > r.stops[i - 1].mile) ? '' : 'stops out of order',
@@ -530,7 +541,7 @@ async function main() {
     await B.send('Target.closeTarget', { targetId });
     if (why.length) { fails++; console.log(`FAIL  ${tag}\n        ${why.join('; ')}`); }
     else console.log(`ok    ${tag}`);
-    if (res) console.log('        ' + res.stops.map(s => `${s.clock} ${s.label} ${s.place} (${s.chain})`).join(' | '));
+    if (res) console.log('        ' + res.stops.map(s => `${s.clock} ${s.label} ${s.place} (${s.chain})`).join(' | ') + (res.sub ? `  [${res.sub}]` : ''));
   }
   B.close(); chrome.kill(); srv.kill();
   try { rmSync(profile, { recursive: true, force: true }); } catch (e) {}

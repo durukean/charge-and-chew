@@ -1440,14 +1440,18 @@ for _raw, _want in [("Bucees Calhoun MB.HPC", "Buc-ee's Calhoun"), ("Gvec DC", "
                     ("Love's Travel #285 (Santa Rosa, NM)", "Love's Travel #285 (Santa Rosa, NM)")]:
     check(_pn(_raw) == _want, f"pretty_name({_raw!r}) = {_pn(_raw)!r}, want {_want!r}")
 
-# The breaks card only claims a cadence when no stretch runs long.
+# The breaks card subtitle in plain words (design #8): "3 stops · lunch and dinner"; with no meal on
+# the drive, the one soon after arrival ("dinner after you arrive"); a long leg only when nothing
+# else is said and never beside the charger-gap row (Denver -> Salt Lake City). Not the planner's
+# "about every 1.8 h of driving". tools/breaks_check.mjs checks it on real drives.
 _bc = _html[_html.index("function breaksCard("):_html.index("function chargerGap(")]
-check("longest * perMi * 60 <= BREAK_MIN * 1.25" in _bc and "longest leg ~" in _bc,
-      "the breaks card claims 'about every N h' even when a stretch has no stop")
-# ...and does not name a "longest leg" beside the charger-gap row: two different "longest"s read
-# as one (Denver -> Salt Lake City).
-check(": gap ? '' : `longest leg ~${hmLabel(longest * perMi * 60)}`;" in _bc,
-      "the breaks card names a 'longest leg' next to the charger-gap row again")
+check("`about every ${" not in _bc and " h of driving`" not in _bc
+      and "const mealsOn = [...new Set(picks.filter(p => p.meal).map(p => p.meal.toLowerCase()))];" in _bc
+      and "const after = mealsOn.length ? null : MEALS.find(m => m.at + 15 >= la.min && m.at - la.min <= 180 && (la.dn > ls.dn || ls.min <= m.at - 60));" in _bc
+      and "after ? after.name.toLowerCase() + ' after you arrive'" in _bc
+      and "picks.length && longest * perMi * 60 > BREAK_MIN * 1.25 && !gap ? `longest leg ~${hmLabel(longest * perMi * 60)}` : ''" in _bc
+      and "${sub ? ` <small>${sub}</small>` : ''}" in _bc,
+      "the breaks card subtitle is planner language again, or names a long leg beside the gap row (design #8)")
 # Breaks card polish (2026-11-10): the meal as a 12px amber pill (it was 10.5px), the mile under
 # the clock (it was the truncated end of the food line), a chevron, and the day change marked once.
 check(".brk.meal .bm i{align-self:flex-start;color:var(--chew);background:var(--chew-bg)" in _html

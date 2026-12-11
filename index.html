@@ -7697,20 +7697,12 @@ function breaksCard(vis) {
   if (!first) return '';
   const perMi = route.hr / Math.max(1, route.mi), t0 = departMs(first);
   lastPlan = { route, t0, perMin: perMi * 60, picks, first, last };
-  /* Say "about every N h" only when it is true. Denver -> Salt Lake City with Starbucks found
-     one of three breaks (the others fall in a 97-mile charger gap) and the card still promised
-     a cadence. When a stretch runs long, say the longest leg instead. The leaving time and the
-     arrival always show, even with no stop to suggest: picking a time is how a short drive
-     gets its lunch stop. */
   const at = [0, ...picks.map(p => route.mileAt.get(p.s.id)), route.mi];
   let longest = 0; for (let i = 1; i < at.length; i++) longest = Math.max(longest, at[i] - at[i - 1]);
   /* The longest charger gap is a row of its own at its mile (below). A "longest leg ~4h 58m"
      under it read as a second, different "longest" (Denver -> Salt Lake City), so the leg is
      only named when there is no gap row to explain it. */
   const gap = chargerGap();
-  const sub = picks.length < 2 ? '' : longest * perMi * 60 <= BREAK_MIN * 1.25
-    ? `about every ${Math.round(route.hr / (picks.length + 1) * 10) / 10} h of driving`
-    : gap ? '' : `longest leg ~${hmLabel(longest * perMi * 60)}`;
   /* Every hour: 5 am to 10 pm left out the 4 am start that beats the traffic and the 11 pm
      overnight drive. A shared link's 7:30 is kept as it is. */
   const hours = Array.from({ length: 24 }, (_, i) => i * 60);
@@ -7732,6 +7724,19 @@ function breaksCard(vis) {
   const when = (ms, s) => { const l = localAt(ms, tzOf(s)), n = l.dn - home; return [clockLabel(l.min), dayName(n), n, l.wd]; };
   const arrive = t0 + route.hr * 3600000 + picks.reduce((a, p) => a + dwellOf(p), 0) * 60000;
   lastPlan.arrive = arrive;
+  /* The subtitle in plain words: how many stops and which meals ("3 stops · lunch and dinner").
+     "about every 1.8 h of driving" was the planner's own language (design #8). With no meal on
+     the drive, the one that comes soon after you arrive ("dinner after you arrive"), so a plan
+     without one does not read as forgetting it. A long leg is named only when nothing else is,
+     and never beside the charger-gap row. */
+  const mealsOn = [...new Set(picks.filter(p => p.meal).map(p => p.meal.toLowerCase()))];
+  const la = localAt(arrive, tzOf(last)), ls = localAt(t0, tzOf(first));
+  const after = mealsOn.length ? null : MEALS.find(m => m.at + 15 >= la.min && m.at - la.min <= 180 && (la.dn > ls.dn || ls.min <= m.at - 60));
+  const sub = [picks.length ? picks.length + (picks.length === 1 ? ' stop' : ' stops') : '',
+    mealsOn.length ? mealsOn.join(', ').replace(/, ([^,]*)$/, ' and $1')
+      : after ? after.name.toLowerCase() + ' after you arrive'
+      : picks.length && longest * perMi * 60 > BREAK_MIN * 1.25 && !gap ? `longest leg ~${hmLabel(longest * perMi * 60)}` : ''
+  ].filter(Boolean).join(' · ');
   /* The plan in driving order: the breaks, and the charger gap where it starts (after a stop
      at the same mile: you leave that stop into it). Each day after the first is marked once,
      above its first row -- "Break, next day" on every row wrapped in the time column. */
