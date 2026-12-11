@@ -3137,6 +3137,23 @@ check(_live("if ((!wideLayout() || sz.y > sz.x * 1.5) && ctlW && ctlH) {")
       and _live("if (zoomFor(above) > zoomFor(o) && (!maxZoom || zoomFor(o) < maxZoom)) o = above;"),
       "a phone fit keeps clear of the button column only by its side again (UI-68: the lower 48 drawn 62% wide), or a landscape sidebar map does it too")
 
+# Level 2 gets data.js's display cleaning (BUG-C19/C20 follow-up): build_level2.tidy() on every
+# site, after the per-spot merge and before the file is written. Unit cases through distill().
+import build_level2 as _bl2
+_l2src = open(os.path.join(HERE, "data", "build_level2.py")).read()
+_l2st = lambda i, **k: dict({"id": i, "latitude": 40.75, "longitude": -73.99, "station_name": "COM1-1", "city": "new york", "state": "NY",
+                             "street_address": "Station entrance located on 24th St. between", "ev_network": "ChargePoint Network",
+                             "ev_level2_evse_num": 2, "ev_connector_types": ["J1772"]}, **k)
+_l2t = _bl2.tidy([_bl2.distill(_l2st(1)),
+                  _bl2.distill(_l2st(2, station_name="(Wawa) - Alachua, FL", city="ALACHUA", state="FL", latitude=29.78, longitude=-82.49, street_address="15900 NW US HWY 441")),
+                  _bl2.distill(_l2st(3, station_name="Whitestone Group Hampton Inn and Suites DFW Airport South (Fort Worth, TX)", city="8900 E. Buckeye Ave.", state="WA", latitude=47.68, longitude=-117.27)),
+                  _bl2.distill(_l2st(4, station_name="SPOKANE VALLEY MALL LOT 27", city="spokane Valley", state="WA", latitude=47.66, longitude=-117.24, street_address="14700 E INDIANA AVE"))])
+check([(x["name"], x["city"]) for x in _l2t] == [("ChargePoint \u00b7 New York", "New York"), ("Alachua, FL", "Alachua"),
+       ("Whitestone Group Hampton Inn and Suites DFW Airport South", "Spokane Valley"), ("Spokane Valley Mall Lot 27", "Spokane Valley")]
+      and _l2t[3]["street"] == "14700 E Indiana Ave" and not any(k.startswith("_") for x in _l2t for k in x)
+      and re.search(r"(?m)^    tidy\(sites\)\n    if len\(sites\) < MIN_SITES:", _l2src) and "[:60])" not in _l2src.split("def distill")[1].split("pricing")[0],
+      f"Level 2 names and cities miss data.js's cleaning again (BUG-C19/C20 in build_level2.py): {[(x['name'], x['city']) for x in _l2t]}")
+
 print(f"checked data.js, {len(pages)} pages, sitemap, assets")
 for w in warn:   # on the runner, an annotation on the run's page, not a line in a long log
     print(f"::warning::{w}" if os.environ.get("GITHUB_ACTIONS") else f"  WARN  {w}")

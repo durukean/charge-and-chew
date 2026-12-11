@@ -23,7 +23,8 @@ ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, HERE)
 sys.path.insert(0, ROOT)
 from fetch_chargers import HOST, KEY, net_name                     # noqa: E402
-from build_data import pretty_name, PRIVATE_RE, DEALER_RE, WALK_M  # noqa: E402
+from build_data import (pretty_name, PRIVATE_RE, DEALER_RE, WALK_M,  # noqa: E402
+                        unshout, city_case, fix_address_cities, mark_counted, display_name, ungeneric, uncode)
 from data_reader import load_data                                  # noqa: E402
 
 FMT = 1
@@ -74,7 +75,8 @@ def distill(s):
     ports = s.get("ev_level2_evse_num") or 0
     if not conn or not ports:
         return None
-    name = pretty_name((s.get("station_name") or "").strip()[:60])
+    raw = (s.get("station_name") or "").strip()
+    name = pretty_name(raw)          # whole: tidy() shortens a long one at a word, as data.js does
     if PRIVATE_RE.search(name):
         return None
     pricing = (s.get("ev_pricing") or "").strip().lower()
@@ -87,10 +89,34 @@ def distill(s):
            "net": net_name(s.get("ev_network"))[0], "stalls": ports,
            "kw": kw if 3 <= kw <= 25 else 0,          # outside this is a data error, not Level 2
            "conn": conn, "price": price,
-           "h24": 1 if "24 hour" in (s.get("access_days_time") or "").lower() else 0, "lvl": 2}
-    if DEALER_RE.search(out["name"]):
-        out["dlr"] = 1
+           "h24": 1 if "24 hour" in (s.get("access_days_time") or "").lower() else 0, "lvl": 2,
+           "_raw": raw}
     return out
+
+
+def tidy(sites):
+    """The display cleaning build_data.clean() gives data.js, for the Level 2 sites too: Level 2
+    names and cities missed the 2026-12-10 fixes. Cities and streets out of capitals, a lower-case
+    city capitalised ("los Angeles", BUG-C19), an address typed as the city replaced by a
+    neighbour's city; a name that is a code ("COM1-1", "L840") becomes the street or "<Network> ·
+    <city>", a long one is shortened at a word, a "(Host) - " in front dropped (BUG-C20); a number
+    that is the name kept ("Lot 27"). After the per-spot merge in main(), as clean() does it after
+    de-duplication (the UI-36 trap). Dealerships flagged on the final name."""
+    for s in sites:
+        for f in ("city", "street"):
+            if s.get(f):
+                s[f] = unshout(s[f])
+        if s.get("city"):
+            s["city"] = city_case(s["city"])
+    fix_address_cities(sites)
+    mark_counted(sites)
+    for s in sites:
+        s["name"] = ungeneric(display_name(s["name"], s.get("net"), False),
+                              s.pop("_raw", ""), s.get("street"), s.get("city"), s.pop("_cnt", False))
+        s["name"] = uncode(s["name"], s.get("street"), s.get("city"), s.get("net"))
+        if DEALER_RE.search(s["name"]):
+            s["dlr"] = 1
+    return sites
 
 
 def main():
@@ -141,6 +167,7 @@ def main():
         matches[s["id"]] = {key: [round((pla - s["lat"]) * 1e4), round((plo - s["lon"]) * 1e4)]
                             for key, (d, pla, plo) in near}
 
+    tidy(sites)
     if len(sites) < MIN_SITES:
         raise SystemExit(f"ABORT: only {len(sites)} Level 2 sites at chains (expected ~16k). level2.js not written.")
     if os.path.exists(OUT):
