@@ -81,6 +81,9 @@ if os.path.exists(os.path.join(HERE, "index.html")):
           f"index.html loads data.js?v={_got.group(1) if _got else '?'} but the data hashes to {_want} "
           "— returning visitors would keep a stale cached dataset (run build.py)")
     check("goatcounter" in h, "analytics snippet is missing")
+    # Larger Text in the app: the map's cluster counts and credit keep their size (1.1.3 pass).
+    check(re.search(r"(?m)^html\.bigtext \.clus,html\.bigtext \.poi-div,html\.bigtext \.leaflet-control-attribution\{-webkit-text-size-adjust:100%", h) is not None,
+          "with Larger Text the map's cluster counts and credit grow into each other again (2026-12-11)")
     # Visits count only once a person touches the page (2026-12-10): the head script holds count.js
     # back (no_onload) and the app's events wait in a queue until then. Every generated page too.
     _head = h[:h.index("</head>")]
