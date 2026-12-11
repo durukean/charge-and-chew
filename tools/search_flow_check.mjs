@@ -68,6 +68,13 @@ const CASES = [
   ['day picker reaches Christmas on Dec 10', { at: '2026-12-10T14:00:00-08:00', seed: ROUTE, path: `/?from=${A}&to=${B}&nosw=1` }, [
     [2500, `(() => { const o = [...document.querySelectorAll('#leaveDaySel option')]; return { n: o.length, xmas: o.some(x => x.value === '2026-12-25' && x.textContent === 'Christmas'), last: o[o.length - 1].value }; })()`,
       v => v.n === 61 && v.xmas && v.last === '2027-02-08' ? '' : `day picker: ${JSON.stringify(v)} (want 61 days to 2027-02-08, Christmas named)`]]],
+  // ── BUG-C06: a Model Y on a 50 kW charger is ~70 min for 10-80%, not 1h 55m; fast ones unchanged ──
+  ['charge time: Model Y, 50 kW and 250+ kW', { seed: `localStorage.setItem('cc_car', 'Tesla Model Y');`, path: '/?at=34.05,-118.24&r=25&nosw=1' }, [
+    [500, `[...document.querySelectorAll('#list .row')].map(r => { const b = r.querySelector('.cbadge[title]'); const kw = r.textContent.match(/(\\d+) kW/);
+      return b && kw ? [+kw[1], +(b.title.match(/About (\\d+) min/) || [])[1]] : null; }).filter(Boolean)`,
+      v => { const slow = v.filter(x => x[0] === 50), fast = v.filter(x => x[0] >= 250);
+        return slow.length && fast.length && slow.every(x => x[1] >= 60 && x[1] <= 75) && fast.every(x => x[1] >= 20 && x[1] <= 26)
+          ? '' : `charge minutes [kW, min]: 50 kW ${JSON.stringify(slow.slice(0, 5))}, 250+ kW ${JSON.stringify(fast.slice(0, 5))} (want 60-75 and 20-26)`; }]]],
   // ── UI-56: the empty state names the chain, it does not print its markup ──
   ['empty state: no raw HTML', { path: "/?at=44.80,-68.77&chain=Buc-ee's&nosw=1" }, [[0, ST, v => v.empty && /Buc-ee/.test(v.empty) && !/[<>]|&lt;|aria-hidden/.test(v.empty) ? '' : `empty state: ${JSON.stringify(v.empty)}`]]],
 ];

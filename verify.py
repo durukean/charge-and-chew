@@ -2965,6 +2965,23 @@ _es = _html[_html.index("if (!vis.length) {\n    const couldHelp"):_html.index("
 check(re.search(r"\$\{what \? what \+ ' has' : 'There is'\}", _es) and re.search(r"\$\{what \? what \+ ' has nothing within reach", _es)
       and "esc(what)" not in _es, "the empty state escapes its HTML subject twice (UI-56)")
 
+# BUG-C06: the 10-80% time. 0.55 of peak applied to a slow CHARGER's kW too, so a Model Y on a
+# 50 kW unit read 1h 55m (~70 min is right). The app and planner.py (trip-page FAQ) share the model.
+import planner as _pl
+_cm = _html[_html.index("function chargeMin(s) {"):_html.index("function dwell(min)")]
+check(re.search(r"(?m)^\s*return Math\.round\(chargeHoursOf\(bat, cmax, kwFor\(s, s\.conn & c\[2\] \? c\[2\] : 0\)\) \* 60\);", _cm) is not None,
+      "chargeMin() no longer goes through chargeHoursOf() (BUG-C06)")
+_tj = re.search(r"(?m)^const CHARGE_TAPER = ([\d.]+);", _html)
+check(_tj is not None and float(_tj.group(1)) == _pl.CHARGE_TAPER, "CHARGE_TAPER differs between index.html and planner.py (BUG-C06)")
+_my = lambda kw: round(_pl.charge_hours(75, 250, kw) * 60)
+check(60 <= _my(50) <= 75 and 50 <= _my(62) <= 62 and 24 <= _my(150) <= 32 and 20 <= _my(250) <= 26 and _my(350) == _my(0),
+      f"charge model out of range for a Model Y: 50 kW {_my(50)}, 62 {_my(62)}, 150 {_my(150)}, 250 {_my(250)} min (BUG-C06)")
+_cjs = _html[_html.index("function chargeHoursOf(bat, cmax, kw) {"):]
+_cjs = _cjs[:_cjs.index("\n}\n")]
+for _frag in ("k = kw ? 0.9 * kw : cmax", "if (k >= cmax) return e * Math.log(1 / r) / (cmax * (1 - r));",
+              "if (k <= r * cmax) return e / k;", "return e * (x0 / k + Math.log(k / (r * cmax)) / (cmax * (1 - r)));"):
+    check(_frag in _cjs, f"chargeHoursOf() changed without planner.charge_hours(): missing '{_frag}' (BUG-C06)")
+
 print(f"checked data.js, {len(pages)} pages, sitemap, assets")
 for w in warn:   # on the runner, an annotation on the run's page, not a line in a long log
     print(f"::warning::{w}" if os.environ.get("GITHUB_ACTIONS") else f"  WARN  {w}")

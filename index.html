@@ -2005,10 +2005,21 @@ function chargeMin(s) {
   const c = carInfo(); if (!c) return null;
   if (s.lvl === 2) return null;   // a 10-80% time is a fast-charger idea; Level 2 is miles per hour parked
   const [bat, cmax] = c;
-  const eff = Math.min(cmax, kwFor(s, s.conn & c[2] ? c[2] : 0) || cmax);
-  if (!eff) return null;
-  // 10-80% ≈ 70% of pack; average ~0.55 of peak across the curve
-  return Math.round((0.7 * bat) / (0.55 * eff) * 60);
+  if (!cmax) return null;
+  return Math.round(chargeHoursOf(bat, cmax, kwFor(s, s.conn & c[2] ? c[2] : 0)) * 60);
+}
+/* 10-80% is 70% of the pack. The car's own curve falls from its peak in a straight line to
+   CHARGE_TAPER of it at 80% (which averages the ~0.55 of peak cars show on a charger faster than
+   they are); a slower charger caps it flat at ~0.9 of its rating until the curve drops below. The
+   0.55 used to apply to the CHARGER's kW too, so a 50 kW unit that holds ~45 kW all the way read
+   1h 55m for a Model Y instead of ~70 min (BUG-C06). planner.py's charge_hours() is the same. */
+const CHARGE_TAPER = 0.26;
+function chargeHoursOf(bat, cmax, kw) {
+  const e = 0.7 * bat, r = CHARGE_TAPER, k = kw ? 0.9 * kw : cmax;
+  if (k >= cmax) return e * Math.log(1 / r) / (cmax * (1 - r));
+  if (k <= r * cmax) return e / k;
+  const x0 = (1 - k / cmax) / (1 - r);
+  return e * (x0 / k + Math.log(k / (r * cmax)) / (cmax * (1 - r)));
 }
 function dwell(min) {
   if (min == null) return '';

@@ -389,9 +389,25 @@ def charge_min(s, car):
     kw = s.get("kw") or 0
     if s.get("conn", 0) & bit and s.get("pk"):
         kw = s["pk"][0 if bit == 1 else 1 if bit == 2 else 2] or s.get("kw") or 0
-    eff = min(cmax, kw or cmax)
-    if not eff: return None
-    return jsround((0.7 * bat) / (0.55 * eff) * 60)
+    if not cmax: return None
+    return jsround(charge_hours(bat, cmax, kw) * 60)
+
+
+CHARGE_TAPER = 0.26   # chargeMinOf(): the car's curve ends at this share of its peak, at 80%
+
+
+def charge_hours(bat, cmax, kw):
+    """chargeMinOf() in index.html, in hours: 10-80% (70% of the pack) along the car's curve, a
+    straight line from its peak down to CHARGE_TAPER of it (which averages the ~0.55 of peak cars
+    show on a charger faster than they are), capped flat at 0.9 of a slower charger's rating."""
+    e, r = 0.7 * bat, CHARGE_TAPER
+    k = 0.9 * kw if kw else cmax
+    if k >= cmax:
+        return e * math.log(1 / r) / (cmax * (1 - r))
+    if k <= r * cmax:
+        return e / k
+    x0 = (1 - k / cmax) / (1 - r)
+    return e * (x0 / k + math.log(k / (r * cmax)) / (cmax * (1 - r)))
 
 
 # ---------------------------------------------------------------------- stop signals
