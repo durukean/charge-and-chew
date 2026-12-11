@@ -3127,8 +3127,8 @@ function renderList(vis) {
       /* A chain with none anywhere near (In-N-Out around New York): another 25 miles will not
          find one, so offer the nearest ones instead. */
       : !route && center && chainQuery() && !anyNear()
-      ? `<b>Nothing matches</b>${what ? esc(what) + ' has' : 'There is'} nothing within 50 miles of here.<button class="fball" id="nearestX">Show the nearest</button>`
-      : `<b>Nothing matches</b>${what ? esc(what) + ' has nothing within reach of here. ' : ''}` +
+      ? `<b>Nothing matches</b>${what ? what + ' has' : 'There is'} nothing within 50 miles of here.<button class="fball" id="nearestX">Show the nearest</button>`
+      : `<b>Nothing matches</b>${what ? what + ' has nothing within reach of here. ' : ''}` +
         (route ? 'Try another chain or a wider route corridor.'
           : center && radiusMi < 50 ? `Try another chain, or look further out.<button class="fball" id="widenR">Search ${radiusMi < 25 ? 25 : 50} miles around</button>`
           : 'Try another chain or another area.');
@@ -8260,7 +8260,7 @@ if (matchMedia('(display-mode: standalone)').matches || q.get('src') === 'pwa') 
 if (!navigator.onLine) track('offline-use');
 
 /* The shell this page belongs to: sw.js's VERSION (verify.py keeps the two equal). */
-const SW_VER = 'cc-v58';
+const SW_VER = 'cc-v59';
 if ('serviceWorker' in navigator && q.get('nosw') !== '1' && !NATIVE) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').then(reg => {

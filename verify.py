@@ -2955,6 +2955,13 @@ if _cards_sample:
 check("table.trip i.ml.meal{color:var(--chew);background:var(--chew-bg);padding:1px 7px;border-radius:999px}" in _css_pages,
       "the trip table's meal label is plain amber text, not the app's pill (UI-55)")
 
+# ---- Batch D (2026-12-10) ----
+# UI-56: the empty state's subject (`what`) is built as HTML with its parts escaped; escaping it
+# again printed '<span aria-hidden="true">' as text.
+_es = _html[_html.index("if (!vis.length) {\n    const couldHelp"):_html.index("$('list').innerHTML = cat === 'fav'")]
+check(re.search(r"\$\{what \? what \+ ' has' : 'There is'\}", _es) and re.search(r"\$\{what \? what \+ ' has nothing within reach", _es)
+      and "esc(what)" not in _es, "the empty state escapes its HTML subject twice (UI-56)")
+
 print(f"checked data.js, {len(pages)} pages, sitemap, assets")
 for w in warn:   # on the runner, an annotation on the run's page, not a line in a long log
     print(f"::warning::{w}" if os.environ.get("GITHUB_ACTIONS") else f"  WARN  {w}")
