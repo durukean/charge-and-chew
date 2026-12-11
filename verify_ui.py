@@ -254,7 +254,7 @@ location.replace('/?chain=IHOP&nosw=1');
             r'<button type="button" class="handle" id="handle"[^>]*aria-expanded="(?:true|false)"', dom)),
         "toast_is_announced": 'id="toast" role="status" aria-live="polite"' in dom,
         "corrupt_saved_filters_are_dropped": bool(re.search(
-            r'id="sheetTitle"[^>]*>[\d,]+ fast chargers <em>· every network, no filters</em>', dom_filt))
+            r'id="sheetTitle"[^>]*>[\d,]+ fast chargers <em class="quiet">every network, no filters</em>', dom_filt))
             and bool(re.search(r'id="filtN"[^>]*></span>', dom_filt)),
         "full_storage_does_not_break_a_search": bool(re.search(
             r'id="sheetTitle"[^>]*>[\d,]+ stops <em>near <span aria-hidden="true">\U0001f95e</span> IHOP', dom_full))

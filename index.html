@@ -252,6 +252,9 @@ html.native .splash-mark svg{width:96px;height:96px}
 /* A row ending in the sticky "+ All chains" chip signals overflow with that chip's own
    gradient; the row-wide fade only faded the chip itself. */
 .chiprow:has(.chip.more){-webkit-mask-image:none;mask-image:none}
+/* Scrolled (a chosen chip is brought into view), the chip before it left a 10-16 px sliver at
+   the edge that read as a glitch: fade the leading edge instead (UI-75). */
+#chiprow.scrolled{-webkit-mask-image:linear-gradient(to right,transparent,#000 24px);mask-image:linear-gradient(to right,transparent,#000 24px)}
 .chiprow::-webkit-scrollbar{display:none}
 .chiprow>*{flex-shrink:0}
 .qf{display:flex;gap:7px}
@@ -314,6 +317,7 @@ html.native .splash-mark svg{width:96px;height:96px}
 .seg button.on{background:var(--ink);color:var(--ink-on);box-shadow:none}
 
 #routeInfo{font-size:var(--fs-s);color:var(--dim);margin-top:8px;min-height:16px;padding:0 2px}
+#routeInfo:empty{display:none}   /* a 30 px empty band under the Plug row (UI-82) */
 #routeInfo.err{color:var(--bad);font-weight:600}
 .rfield.bad{border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}
 #corridorSeg .u{align-self:center;font-size:var(--fs-2xs);font-weight:600;color:var(--dim2);padding:0 6px 0 3px}
@@ -607,7 +611,10 @@ html.native .splash-mark svg{width:96px;height:96px}
   /* Sheet as the control surface (see relayout()). Everything below is scoped to
      #app.phone so the desktop never sees it. */
   #app.phone #legend{display:none}
-  #app.phone .leaflet-control-attribution{max-width:62%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--fs-2xs)}
+  /* The credit wraps to a second line rather than end in "© OpenStreetMap contributo…": Esri's
+     and OSM's credits must be readable. (A max-width:62% here never applied: the 100vw rule
+     above wins, UI-76.) */
+  #app.phone .leaflet-control-attribution{font-size:var(--fs-2xs)}
   #app.phone .sheethead{padding-bottom:4px}
   /* The area is a line under the count, not a second card stacked on the sheet. */
   #app.phone #sheet #centerCard.show{margin:-2px var(--gutter) 6px;padding:0;border-radius:0;box-shadow:none;
@@ -685,8 +692,10 @@ html.native .splash-mark svg{width:96px;height:96px}
 .fbar .fb button{border:0;background:none;color:var(--dim);font-size:var(--fs-body);line-height:1;
   cursor:pointer;padding:2px 1px 2px 2px;border-radius:50%}
 @media(hover:hover){.fbar .fb button:hover{color:var(--txt)}}
-.fbar .fball{border:0;background:var(--accent);color:var(--accent-ink);border-radius:999px;
-  padding:6px 11px;font-size:var(--fs-xs);font-weight:800;cursor:pointer;min-height:28px}
+.fbar .fball{border:1px solid var(--line2);background:none;color:var(--txt);border-radius:999px;
+  padding:5px 11px;font-size:var(--fs-xs);font-weight:800;cursor:pointer;min-height:28px}
+/* A reset in the filter bar, not the loudest thing on screen: the filled green pill (green means
+   charge, go) stays only in the empty state, where it is the one way out (UI-83). */
 #sheet{position:relative;z-index:800;background:var(--surface);border-top:1px solid var(--line);
   border-radius:22px 22px 0 0;box-shadow:0 -6px 30px rgba(0,0,0,.14);display:flex;flex-direction:column;
   flex-shrink:0;height:56px;transition:height .28s cubic-bezier(.32,.72,0,1)}
@@ -704,6 +713,8 @@ html.native .splash-mark svg{width:96px;height:96px}
 .sheethead .t{flex:1;font-family:var(--display);font-size:var(--fs-l);font-weight:700;min-width:0;overflow:hidden;line-height:1.25;
   letter-spacing:-.2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}   /* two lines: the end is what you picked */
 .sheethead .t em{font-style:normal;color:var(--dim2);font-weight:500}
+/* A quiet second line by design: "14,085 fast chargers ·" ended line 1 on a dangling dot (UI-74). */
+.sheethead .t em.quiet{display:block;font-size:var(--fs-s)}
 .sortbtn{display:flex;align-items:center;gap:5px;font-size:var(--fs-xs);color:var(--txt);background:none;
   border:none;padding:6px 4px;font-weight:700;flex-shrink:0}
 .sortbtn .ci{color:var(--accent);opacity:.7}
@@ -763,6 +774,11 @@ html.native .splash-mark svg{width:96px;height:96px}
 .bleave{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 6px;font-size:var(--fs-s);color:var(--dim)}
 .bleave select{font:inherit;color:var(--txt);background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:3px 6px;margin-left:4px}
 .bleave{flex-wrap:wrap;row-gap:4px}
+/* Each picker as wide as what it shows, not its longest option ("Tomorrow" was 136 px), so
+   "arrive ~1:55 pm" stays on the line at 375 and sits beside the pickers, not pushed to the far
+   right at 768 (UI-77). Older engines ignore field-sizing and keep today's widths. */
+.bleave{justify-content:flex-start;column-gap:14px}
+.bleave select{field-sizing:content}
 .bshut{margin:0 0 8px;padding:8px 10px;border-radius:10px;background:var(--warn-bg);color:var(--warn);font-size:var(--fs-s);line-height:1.4}
 .bleave .bl{display:flex;align-items:center;flex-wrap:wrap;gap:4px 0}
 /* A select is as wide as its longest option (136 px for the day), so at 320 px "Leaving",
@@ -931,12 +947,18 @@ small.xh{font-style:normal;font-size:var(--fs-2xs);font-weight:700;letter-spacin
 .caritem .m{flex:1}
 .caritem .spec{font-size:var(--fs-2xs);color:var(--dim2);font-weight:600;font-family:var(--mono)}
 .caritem.on .spec{color:var(--ink-on);color:color-mix(in srgb,var(--ink-on) 80%,var(--ink))}
+/* On a phone the specs go under the name: as a right-hand column they wrapped "Tesla Model 3 Long
+   / Range" and the rows jumped between 50 and 70 px (UI-80). */
+@media(max-width:520px){.caritem{flex-direction:column;align-items:flex-start;gap:2px}.caritem .m{flex:none}}
 .fgroup{padding:0 16px 14px}
 .fgroup label.fsub{margin-top:14px}
 .fgroup label{display:block;font-size:var(--fs-xs);font-weight:700;color:var(--dim);margin-bottom:8px;
   text-transform:uppercase;letter-spacing:.04em}
 .seg.wide{height:44px;width:100%}
 .seg.wide button{flex:1;padding:0}
+/* "Include Level 2 (slower, at the / chains)" left an orphan, now in the hint; "CHAdeMO" sat 2 px
+   from its segment's edge at 320 (UI-79). */
+@media(max-width:359px){.seg.wide button{padding:0 4px;font-size:var(--fs-s)}}
 .fhint{font-size:var(--fs-xs);color:var(--dim2);margin-top:7px;line-height:1.45}
 .ftoggles{display:flex;flex-direction:column;gap:7px}
 .ftog{display:flex;align-items:center;gap:9px;height:44px;padding:0 13px;border-radius:12px;
@@ -1492,8 +1514,8 @@ if (document.documentElement.classList.contains('car')) {
     </div>
     <div class="fgroup">
       <label>Charger type</label>
-      <div class="ftoggles"><button class="ftog" id="l2Tog" aria-pressed="false"><svg class="ui-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v5M15 2v5M7 7h10v4a5 5 0 0 1-10 0zM12 16v6"/></svg> Include Level 2 (slower, at the chains)</button></div>
-      <p class="fhint">Level 2 adds about 20–25 miles per hour parked: worth it over a sit-down meal or a big shop, not a coffee. Shown as hollow rings.</p>
+      <div class="ftoggles"><button class="ftog" id="l2Tog" aria-pressed="false"><svg class="ui-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v5M15 2v5M7 7h10v4a5 5 0 0 1-10 0zM12 16v6"/></svg> Include Level 2</button></div>
+      <p class="fhint">Slower chargers at the chains. Level 2 adds about 20–25 miles per hour parked: worth it over a sit-down meal or a big shop, not a coffee. Shown as hollow rings.</p>
     </div>
     <div class="fgroup">
       <label>Plug</label>
@@ -1562,14 +1584,14 @@ if (document.documentElement.classList.contains('car')) {
 <div id="about" role="dialog" aria-modal="true" aria-label="About Charge and Chew"><div class="box">
   <div class="abhead"><h2><span class="c">Charge</span> &amp; <span class="h">Chew</span></h2>
   <a class="xclose" href="#" aria-label="Close About"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></a></div>
-  <p>Every public fast charger in the US — 14,000+ — and what's within a 10-minute walk of it, so you can plan a stop around what you'll do while the car charges.</p>
+  <p>Every public fast charger in the US — 14,000+ — and what's within a <span class="nw">10-minute</span> walk of it, so you can plan a stop around what you'll do while the car charges.</p>
   <p><b>Try searching</b> <em>Starbucks</em> · <em>tacos in Denver</em> · <em>LA to Las Vegas with In-N-Out</em> · <em>I-5</em> · <em>ice cream</em> · <em>bakery</em> (kinds of place we don't track are looked up live for the area you're viewing). Tap ☆ on a stop to save it.</p>
   <p><b>On the map</b> each big network has its own mark — Tesla's red T, ChargePoint's C, Electrify America's EA, EVgo's e — and smaller networks share a plain dot. They're our own marks, not the networks' logos.</p>
   <p><b>Good to know</b></p>
   <ul class="about-list">
-    <li>Walk times are straight-line minimums at ~3&nbsp;mph; charge times are rough 10–80% estimates.</li>
+    <li>Walk times are straight-line minimums at ~3&nbsp;mph; charge times are rough <span class="nw">10–80%</span> estimates.</li>
     <li><i>Needs adapter</i>: your car connects with a common adapter. At a Tesla Supercharger your brand must also be allowed — check the Tesla app.</li>
-    <li><i>Isolated</i>: nothing we track within a 10-minute walk. Worth a thought before a night charge.</li>
+    <li><i>Isolated</i>: nothing we track within a <span class="nw">10-minute</span> walk. Worth a thought before a night charge.</li>
     <li><i>Open</i> and <i>closed</i> come from posted hours where OpenStreetMap has them; on a route they're for when you'd arrive.</li>
     <li>No live availability or prices — check the network's own app before you rely on a stop.</li>
   </ul>
@@ -3222,7 +3244,7 @@ function renderList(vis) {
         // "near Any food" read like a typo; a category alone is a phrase of its own
         : anyCat && !active.size && !isSeed ? (anyCat === 'food' ? 'with food a short walk away' : 'with a store a short walk away')
         : 'near ' + what) : '', esc(scope)].filter(Boolean).join(' ')}</em>`
-    : `${vis.length.toLocaleString()} fast chargers${narrowings().length ? '' : ' <em>· every network, no filters</em>'}`;
+    : `${vis.length.toLocaleString()} fast chargers${narrowings().length ? '' : ' <em class="quiet">every network, no filters</em>'}`;
 
   /* Show what is hiding stops. Without this a stale network filter reads as "there is
      nothing here", which is the wrong answer and sends people looking in the wrong place. */
@@ -3421,6 +3443,8 @@ const wideLayout = () => window.matchMedia('(min-width:900px)').matches;
    on narrow screens and move back on wide ones; the desktop keeps its arrangement. */
 const phoneSlots = {};
 function relayout() {
+  /* A placeholder has no ellipsis: at 320 it was cut mid-word, "Chain, place, or 'LA to " (UI-73). */
+  $('placeIn').placeholder = innerWidth < 360 ? 'Chain, place or trip' : "Chain, place, or 'LA to Vegas'";
   const narrow = !wideLayout();
   if (narrow === phoneLayout) return;
   phoneLayout = narrow;
@@ -8336,6 +8360,7 @@ probeBasemap();
     requestAnimationFrame(() => {
       queued = false;
       row.classList.toggle('at-end', row.scrollLeft + row.clientWidth >= row.scrollWidth - 2);
+      row.classList.toggle('scrolled', row.scrollLeft > 2);
     });
   };
   row.addEventListener('scroll', sync, { passive: true });

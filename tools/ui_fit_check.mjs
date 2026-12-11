@@ -117,6 +117,9 @@ const CASES = [
     [500, `(() => { const u = document.getElementById('useLoc'), b = u.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
       return [[x, b.top - 8], [x, b.bottom + 8], [b.right + 8, y]].map(([px, py]) => u.contains(document.elementFromPoint(px, py))); })()`,
       v => v.every(Boolean) ? '' : `useLoc misses a tap 8 px off its edge: ${JSON.stringify(v)}`]]],
+  // UI-73: a placeholder that fits at 320.
+  ['placeholder at 320', { w: 320, h: 568, geo: DENIED, seed: `localStorage.setItem('cc_hero', '0');` }, [
+    [1200, `document.getElementById('placeIn').placeholder`, v => v === 'Chain, place or trip' ? '' : `placeholder "${v}"`]]],
   // BUG-C09: two saved stops the refresh removed, one that exists.
   ['saved stops that no longer exist', { geo: DENIED, seed: `localStorage.setItem('cc_hero', '0'); localStorage.setItem('cc_favs', '[251905,172043,375431]');` }, [
     [1200, `(document.getElementById('savedChip').click(), 1)`, () => ''],

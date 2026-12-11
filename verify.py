@@ -3017,6 +3017,10 @@ check(_live("else if (sortBy === 'power') sortByKey(out, s => -kwFor(s, F.plug))
       "the power sort ignores the chosen plug again (BUG-C14)")
 check(_live("else if (performance.now() - escAt < 1000) $('placeIn').focus({ preventScroll: true });"),
       "Escape on the welcome card leaves focus on <body> again (BUG-C23)")
+# UI-73, UI-75 (P3)
+check(_live("$('placeIn').placeholder = innerWidth < 360 ? 'Chain, place or trip' : \"Chain, place, or 'LA to Vegas'\";"),
+      "the search placeholder is cut mid-word at 320 again (UI-73)")
+check(_live("row.classList.toggle('scrolled', row.scrollLeft > 2);"), "a scrolled chip row shows a sliver of the chip before (UI-75)")
 
 print(f"checked data.js, {len(pages)} pages, sitemap, assets")
 for w in warn:   # on the runner, an annotation on the run's page, not a line in a long log
