@@ -234,6 +234,37 @@ def unshout(t):
             out.append(w)
     return ' '.join(out)
 
+# City fields as typed upstream (BUG-C19, 2026-12-10): "los Angeles", "sierra vista", "old saybrook"
+# reached rows, /in/ and /near/ pages and JSON-LD; "8900 E. Buckeye Ave." came in as a city.
+_CITY_SMALL = {"of", "or", "the", "and", "de", "la", "le", "del", "du", "des", "on", "in", "by", "y", "au", "upon"}
+
+def city_case(c):
+    """A word that starts in lower case gets its capital: "los Angeles" -> "Los Angeles",
+    "Delhi charter Township" -> "Delhi Charter Township". Particles inside a name stay
+    ("Truth or Consequences", "Coeur d'Alene")."""
+    out = []
+    for i, w in enumerate((c or "").split(" ")):
+        if w[:1].islower() and not w.startswith("d'") and (i == 0 or w.lower() not in _CITY_SMALL):
+            w = w[0].upper() + w[1:]
+        out.append(w)
+    return " ".join(out)
+
+
+def fix_address_cities(sites, radius=25000):
+    """A city with a digit in it is an address typed into the wrong field. It takes the city of
+    the nearest listing in the same state that has a real one (within 25 km), else stays."""
+    bad = [s for s in sites if _re.search(r"\d", s.get("city") or "")]
+    good = [s for s in sites if s.get("city") and not _re.search(r"\d", s["city"])]
+    n = 0
+    for s in bad:
+        near = [(hav(s["lat"], s["lon"], t["lat"], t["lon"]), t["city"]) for t in good
+                if t.get("st") == s.get("st") and abs(t["lat"] - s["lat"]) < 0.3 and abs(t["lon"] - s["lon"]) < 0.4]
+        near = [x for x in near if x[0] <= radius]
+        if near:
+            s["city"] = min(near)[1]; n += 1
+    return n
+
+
 PLUG_BITS = (1, 2, 4)            # CCS, NACS (Tesla), CHAdeMO -- the order of "pk"
 
 
@@ -279,6 +310,7 @@ def clean(sites):
         # 161 cities and 151 streets arrive in capitals ("LARAMIE, WY" headed a route's break).
         for f in ("city", "street"):
             if s.get(f): s[f] = unshout(s[f])
+        if s.get("city"): s["city"] = city_case(s["city"])
         # A few records carry a name like "DC", "76" or "M3", which tells a user nothing.
         # Fall back to the address rather than dropping an otherwise valid charger.
         if len(_re.sub(r'[^A-Za-z0-9]', '', pn)) < 3:
@@ -287,6 +319,7 @@ def clean(sites):
             stats["unnamed"] += 1
         kept.append(s)
 
+    stats["city"] = fix_address_cities(kept)
     mark_counted(kept)
 
     # de-duplicate in two passes:

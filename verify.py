@@ -2014,6 +2014,22 @@ check(_bdm.ungeneric("Lot", "Lot 27") == "Lot 27" and _bdm.ungeneric("BAY", "BAY
       and 's.pop("_raw", ""), s.get("street"), s.get("city"), s.pop("_cnt", False))' in _bsrc
       and "_raw" not in D["sites"][0] and "_cnt" not in D["sites"][0],
       "ungeneric()/mark_counted() in the data build: a generic name, its number or the counted-number rule is wrong (first-run 2026-11-28)")
+# BUG-C19 (2026-12-10): city fields as typed upstream. "los Angeles" headed a time-zone row and
+# "8900 E. Buckeye Ave." was a city on /near/ and /in/ pages and in JSON-LD. The data, the
+# functions, and the two live calls in clean().
+_c19 = [(x["id"], x.get("city", "")) for x in D["sites"] if re.search(r"\d", x.get("city") or "")
+        or any(w[:1].islower() and not w.startswith("d'") and (i == 0 or w not in _bdm._CITY_SMALL)
+               for i, w in enumerate((x.get("city") or "").split(" ")))]
+_c19s = [{"lat": 47.68, "lon": -117.27, "st": "WA", "city": "8900 E. Buckeye Ave."},
+         {"lat": 47.66, "lon": -117.24, "st": "WA", "city": "Spokane Valley"},
+         {"lat": 47.68, "lon": -117.28, "st": "ID", "city": "Elsewhere"}]
+_bdm.fix_address_cities(_c19s)
+check(not _c19 and _bdm.city_case("los Angeles") == "Los Angeles" and _bdm.city_case("old saybrook") == "Old Saybrook"
+      and _bdm.city_case("Truth or Consequences") == "Truth or Consequences" and _bdm.city_case("Coeur d'Alene") == "Coeur d'Alene"
+      and _c19s[0]["city"] == "Spokane Valley"
+      and re.search(r'(?m)^        if s\.get\("city"\): s\["city"\] = city_case\(s\["city"\]\)$', _bsrc)
+      and re.search(r'(?m)^    stats\["city"\] = fix_address_cities\(kept\)$', _bsrc),
+      f"city fields: a lower-case or address city is back in the data or its fix left the build (BUG-C19): {_c19[:4]}")
 # Guide pages (batch B): one theme-color the head script sets with the theme (UI-37); a footer
 # link row apart from the credits (UI-38); "I-95" kept whole and no "…." (UI-39); one action on
 # the guides home (UI-42). Checked on the generated pages, not only in build.py.
