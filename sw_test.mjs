@@ -28,7 +28,7 @@ const told_page = [];
 let nextSize = 0, nextType = 'cors', nextStatus = 200, nextCt = 'image/png';
 globalThis.fetch = async req => /basemaps|arcgisonline/.test(req && req.url || req)
   ? mkRes({size:nextSize, type:nextType, status:nextStatus, ct:nextCt}) : mkRes({size:nextSize, ct:'text/html'});
-globalThis.Response = class { static error(){return{error:true}} };
+globalThis.Response = class { constructor(body, o){ this.__body = body; this.__opts = o; } static error(){return{error:true}} };
 globalThis.Request = class { constructor(u,o){this.url=u;Object.assign(this,o)} };
 
 eval(fs.readFileSync('sw.js','utf8'));
@@ -208,8 +208,15 @@ const fresh = await navReq(async () => page('E', 666), '/trip/somewhere/');
 report('uncached page -> network?', fresh.res && fresh.res.__size === 666, 'yes  OK', 'NO');
 // nothing cached at all: offline, the app's own page stands in rather than an error
 store.get(shellName()).set('https://chargeandchew.com/index.html', { size: 888, ct: 'text/html' });   // precached at install
-const offNew = await navReq(async () => { throw new TypeError('offline'); }, '/trip/elsewhere/');
-report('uncached + offline -> app page?', offNew.res && offNew.res.__size === 888, 'yes  OK', 'NO');
+/* ...but not AT the guide's address: there the page's relative data.js missed the cache and the
+   app stuck on "data.js failed to load" (BUG-C02). It is sent to the app, asking the guide's question. */
+const offNew = await navReq(async () => { throw new TypeError('offline'); }, '/trip/elsewhere-to-nowhere/');
+report('uncached guide offline -> app?', offNew.res && /location\.replace\("\/\?q=elsewhere%20to%20nowhere"\)/.test(offNew.res.__body || ''),
+       'yes  OK', 'NO (' + (offNew.res && (offNew.res.__size || offNew.res.__body)) + ')');
+const offNear = await navReq(async () => { throw new TypeError('offline'); }, '/near/ihop/tx/');
+report('uncached /near/ offline -> app?', offNear.res && /url=\/\?q=ihop%20in%20tx"/.test(offNear.res.__body || ''), 'yes  OK', 'NO');
+const offRoot = await navReq(async () => { throw new TypeError('offline'); }, '/?q=x');
+report('offline root link -> app page?', offRoot.res && offRoot.res.__size, 'yes  OK', 'NO');
 
 /* "New version — tap to reload" only for a page older than the worker: the page asks the
    installing worker its version over a MessageChannel, and must get this file's VERSION. */

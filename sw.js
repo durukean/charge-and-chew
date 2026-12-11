@@ -94,6 +94,19 @@ async function trimCache(name, max) {
   if (keys.length > max) await Promise.all(keys.slice(0, keys.length - max).map(k => c.delete(k)));
 }
 
+/* Where a guide page's question lives in the app, as a search: /trip/atlanta-to-nashville/ is
+   "atlanta to nashville", /near/ihop/tx/ is "ihop in tx", /in/austin-tx/ is "austin tx",
+   /along/i-95/ is "i 95". Anything else: the app's home. Only letters, digits and spaces go into
+   the query, so the result is always a plain same-origin address. */
+function appFor(path) {
+  const p = path.split('/').filter(Boolean).map(x => decodeURIComponent(x).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim());
+  let q = '';
+  if (p[0] === 'trip' && p[1] && / to /.test(p[1])) q = p[1];
+  else if (p[0] === 'near' && p[1]) q = p[1] + (p[2] && /^[a-z]{2}$/.test(p[2]) ? ' in ' + p[2] : '');
+  else if ((p[0] === 'in' || p[0] === 'along') && p[1]) q = p[1];
+  return q ? '/?q=' + encodeURIComponent(q.slice(0, 80)) : '/';
+}
+
 self.addEventListener('fetch', event => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -184,7 +197,18 @@ self.addEventListener('fetch', event => {
         if (first !== 'slow') return first;
         return (await caches.match(page)) || await net;
       } catch {
-        return (await caches.match(page)) || (await caches.match('/index.html')) ||
+        const own = await caches.match(page);
+        if (own) return own;
+        /* A guide page never opened before (/trip/…, /near/…, /in/…, /along/…): the app's own page
+           served AT that address loaded "data.js" relative to it, which is not cached, and the app
+           stuck on "data.js failed to load" (BUG-C02). Send the visit to the app at its own
+           address, asking what the page was about. */
+        if (url.pathname !== '/' && url.pathname !== '/index.html' && await caches.match('/index.html')) {
+          const to = appFor(url.pathname);
+          return new Response(`<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${to}">` +
+            `<script>location.replace(${JSON.stringify(to)})</script>`, { headers: { 'Content-Type': 'text/html' } });
+        }
+        return (await caches.match('/index.html')) ||
                new Response('<h1>Offline</h1><p>Open the app once while online to use it offline.</p>',
                             { headers: { 'Content-Type': 'text/html' } });
       }
