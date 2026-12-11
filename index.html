@@ -278,6 +278,21 @@ html.native .splash-mark svg{width:96px;height:96px}
   background:linear-gradient(to right,transparent,var(--surface) 40px)}
 /* Scrolled to the end, nothing is hidden: the last chip is not faded. */
 .chiprow.at-end .moreend::before{left:0}
+/* Beside the map the row showed 2 of ~20 chips (Filters, Any food, then "+ All chains"), and a
+   mouse can only scroll it sideways with shift (UI-65). There it wraps, and the chains scroll
+   in a line of their own under the quick chips, the picker still pinned at its end. */
+#chips{display:contents}
+#app:not(.phone) #chiprow{flex-wrap:wrap;row-gap:7px;overflow:visible;-webkit-mask-image:none;mask-image:none}
+/* Saved beside Filters and a little less padding: the quick chips then fill two lines of the
+   400 px sidebar, not three with the star alone on the last. */
+#app:not(.phone) #filtBtn{order:-2}
+#app:not(.phone) #savedChip{order:-1}
+#app:not(.phone) #chiprow .chip{padding:0 12px;font-size:var(--fs-s)}
+#app:not(.phone) #netSeg{display:contents}
+#app:not(.phone) #chips{display:flex;gap:7px;flex:1 1 100%;min-width:0;overflow-x:auto;scrollbar-width:none;align-items:center;padding:1px 0 3px}
+#app:not(.phone) #chips::-webkit-scrollbar{display:none}
+#app:not(.phone) #chips>*{flex-shrink:0}
+#app:not(.phone) #chiprow.scrolled #chips{-webkit-mask-image:linear-gradient(to right,transparent,#000 24px);mask-image:linear-gradient(to right,transparent,#000 24px)}
 .chip.catchip{font-weight:600}
 .qchip{color:var(--dim)}
 .chip .qm{width:17px;height:17px;font-size:9px}   /* the map's Tesla mark, in the Tesla chip */
@@ -290,6 +305,12 @@ html.native .splash-mark svg{width:96px;height:96px}
 @keyframes drop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 #overlayTop.routing .searchpill,#overlayTop.routing #carBar{display:none}
 #overlayTop.routing:not(.routed) .chiprow{display:none}
+/* Beside the map a planned drive read chips, then the drive, then its count, and the search box
+   was gone (UI-66, UI-17): the trip came after the ways to narrow it, and searching anything
+   else meant clearing the drive first. The drive's card leads; the search box follows it while
+   the card is folded (an open editor has its own two fields). */
+#app:not(.phone) #routePanel{order:-1}
+#app:not(.phone) #overlayTop.routed:has(#routePanel.collapsed) .searchpill{display:flex}
 .rcard{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh);padding:11px}
 .rfield{display:flex;align-items:center;gap:10px;background:var(--surface2);border:1px solid var(--line);
   border-radius:12px;padding:0 12px;height:42px;margin-bottom:8px}
@@ -1417,7 +1438,7 @@ window.goatcounter = { no_onload: true };
           <button class="chip qchip" data-net="other" aria-pressed="false">Other networks</button>
         </div>
         <button class="chip qchip" id="savedChip" aria-pressed="false" aria-label="Show only saved stops"><svg class="ui-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1L3.1 9.5l6.1-.9z"/></svg><span class="n" id="favN"></span></button>
-        <div style="display:contents" id="chips"></div>
+        <div id="chips"></div>
       </div>
 
       <div id="routePanel">
@@ -2979,7 +3000,7 @@ function render() {
      after renderList had replaced ~300 rows -- and reading a layout property on a dirty DOM
      forces a synchronous layout of the whole page. Measured: 35 ms for that one read, the
      single largest cost of a chip tap, billed to the chips but really the list's layout. */
-  const chipScroll = $('chiprow').scrollLeft;
+  const chipScroll = chipScroller().scrollLeft;
   const vis = visibleSites(), visIds = new Set(vis.map(s => s.id));
   /* Filters and the chain picker apply as you tap, behind the sheet you are tapping in. Their
      button says what you will get, so a filter that empties the map is seen before closing. */
@@ -3186,7 +3207,7 @@ const chainQuery = () => active.size > 0 || !!anyCat;
 
 function renderChips(keep) {
   const el = $('chips');
-  if (keep === undefined) keep = $('chiprow').scrollLeft;   // standalone callers only
+  if (keep === undefined) keep = chipScroller().scrollLeft;   // standalone callers only
   ensureScopeCounts();
   let keys = CHAIN_KEYS;
   if (cat === 'food' || cat === 'store') keys = keys.filter(k => BRANDS[k].cat === cat);
@@ -3234,19 +3255,19 @@ function renderChips(keep) {
      the chips by their count in the new area, so restoring the old scroll offset slid the
      picked chip half off the left edge. */
   if (alignActiveChip) {
-    const on = el.querySelector('.chip.on'), row = $('chiprow');
+    const on = el.querySelector('.chip.on'), row = chipScroller();
     if (on) { row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - 12; return; }
   }
   // A write forces layout too; the row is almost always at 0, so skip the no-op.
-  if (keep) $('chiprow').scrollLeft = keep;
+  if (keep) chipScroller().scrollLeft = keep;
 }
 let lastActiveSig = '', alignActiveChip = false;
-$('chiprow').addEventListener('wheel', e => {
+// The row on a phone; beside the map, the chains' own line (UI-65).
+[$('chiprow'), $('chips')].forEach(row => row.addEventListener('wheel', e => {
   if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;   // a trackpad already scrolls sideways
-  const row = $('chiprow');
-  if (row.scrollWidth <= row.clientWidth) return;
+  if (row.scrollWidth <= row.clientWidth || e.defaultPrevented) return;
   row.scrollLeft += e.deltaY; alignActiveChip = false; e.preventDefault();
-}, { passive: false });
+}, { passive: false }));
 ['pointerdown', 'wheel', 'touchstart'].forEach(ev =>
   $('chiprow').addEventListener(ev, () => { alignActiveChip = false; }, { passive: true }));
 
@@ -3496,6 +3517,8 @@ function renderList(vis) {
 /* ───────── sheet ───────── */
 let sheetState = 'mid';   // where every phone start ends up; see the #sheet CSS
 let phoneLayout = false;
+// What scrolls sideways: the whole chip row on a phone, the chains' line beside the map (UI-65).
+const chipScroller = () => phoneLayout ? $('chiprow') : $('chips');
 function sheetPx(s) {
   const h = window.innerHeight;
   // On a phone the chips live in the sheet, so "peek" has to show them, not just a title.
@@ -8456,11 +8479,13 @@ probeBasemap();
     queued = true;
     requestAnimationFrame(() => {
       queued = false;
-      row.classList.toggle('at-end', row.scrollLeft + row.clientWidth >= row.scrollWidth - 2);
-      row.classList.toggle('scrolled', row.scrollLeft > 2);
+      const sc = chipScroller();
+      row.classList.toggle('at-end', sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 2);
+      row.classList.toggle('scrolled', sc.scrollLeft > 2);
     });
   };
   row.addEventListener('scroll', sync, { passive: true });
+  $('chips').addEventListener('scroll', sync, { passive: true });
   addEventListener('resize', sync);
   new MutationObserver(sync).observe(row, { childList: true, subtree: true });
   sync();

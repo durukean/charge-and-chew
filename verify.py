@@ -470,7 +470,7 @@ _vs = _html[_html.find("function visibleSites()"):][:900]
 check("out.sort((a, b) => bestWalk" not in _vs,
       "bestWalk() is back inside a sort comparator")
 # Reading a layout property right after the list is rewritten forces a whole-page layout.
-check("const chipScroll = $('chiprow').scrollLeft;" in _html and "renderChips(chipScroll)" in _html,
+check("const chipScroll = chipScroller().scrollLeft;" in _html and "renderChips(chipScroll)" in _html,
       "render no longer reads the chip scroll before dirtying the DOM — each tap forces a "
       "synchronous whole-page layout again (measured 35 ms)")
 check("render(); renderChips();" not in _html,
@@ -3126,7 +3126,8 @@ check(_live("else if (performance.now() - escAt < 1000) $('placeIn').focus({ pre
 # UI-73, UI-75 (P3)
 check(_live("$('placeIn').placeholder = innerWidth < 360 ? 'Chain, place or trip' : \"Chain, place, or 'LA to Vegas'\";"),
       "the search placeholder is cut mid-word at 320 again (UI-73)")
-check(_live("row.classList.toggle('scrolled', row.scrollLeft > 2);"), "a scrolled chip row shows a sliver of the chip before (UI-75)")
+check(_live("row.classList.toggle('scrolled', sc.scrollLeft > 2);") and _live("const sc = chipScroller();"),
+      "a scrolled chip row shows a sliver of the chip before (UI-75)")
 
 # ---- Batch G (layout) ----
 # UI-68: a fit may stop above the map's button column instead of beside it -- on phones only.

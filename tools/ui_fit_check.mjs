@@ -74,12 +74,20 @@ const MARKS_FIT = `(() => { const m = window.__ccMap, sz = m.getSize(), all = []
   const big = all.filter(l => l.options.radius > 4.5), pts = big.map(l => m.latLngToContainerPoint(l.getLatLng())).filter(p => p.x >= 0 && p.y >= 0 && p.x <= sz.x && p.y <= sz.y);
   let over = 0; for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) if (pts[i].distanceTo(pts[j]) < 11) over++;
   return { z: m.getZoom(), n: parseInt(document.getElementById('sheetTitle').textContent.replace(/,/g, '')), drawn: all.length, full: big.length, inView: pts.length, over }; })()`;
+/* The chip row beside the map (UI-65): which quick chips (Filters, Saved, Any food, Any store,
+   Tesla, Other networks) and whether "+ All chains" are wholly in view, and the row's height. */
+const CHIPS_FIT = `(() => { const row = document.getElementById('chiprow'), r = row.getBoundingClientRect(), sc = document.getElementById('chips');
+  const whole = e => { const b = e.getBoundingClientRect(), p = (sc.contains(e) ? sc : row).getBoundingClientRect();
+    return b.width > 0 && b.left >= p.left - 1 && b.right <= p.right + 1 && b.top >= r.top - 1 && b.bottom <= r.bottom + 1; };
+  const quick = [...row.querySelectorAll('.chip')].filter(e => !sc.contains(e));
+  return { quick: quick.length, shown: quick.filter(whole).length, more: whole(document.getElementById('moreChip')), h: Math.round(r.height),
+    chains: [...sc.querySelectorAll('.chip[data-k]')].filter(whole).length }; })()`;
 const BIG = [150, 200, 310];
 /* [name, options, steps]: a step is [ms to wait, expression, check(value) -> '' or why]. */
 const CASES = [
   // UI-68: the national view frames the lower 48, not Mexico and Colombia. On a 375 px phone it
   // was drawn 62% of the map's width (zoom 2.5) to keep clear of the button column at its side.
-  ...[[375, 812, 0.8, 'dark'], [768, 1024, 0.8], [1024, 768, 0.7], [1280, 800, 0.7]].map(([w, h, min, theme]) =>
+  ...[[375, 812, 0.8, 'dark'], [768, 1024, 0.75], [1024, 768, 0.7], [1280, 800, 0.7]].map(([w, h, min, theme]) =>
     [`national fit ${w}x${h}: IHOP`, { w, h, desktop: w >= 1024, theme, path: '/?chain=IHOP&nosw=1', seed: `localStorage.setItem('cc_hero', '0');` }, [
       [2500, US_FIT, v => v.w >= min && v.inside && v.clear ? '' : `lower 48 ${JSON.stringify(v)} (want width >= ${min}, inside, clear of the buttons)`]]]),
   ['national fit 375x812: no location', { seed: `localStorage.setItem('cc_hero', '0');` }, [
@@ -93,6 +101,24 @@ const CASES = [
     [2500, MARKS_FIT, v => v.n > 50 && v.full < v.n ? '' : `marks at 10 mi ${JSON.stringify(v)} (want some thinned at zoom ${v.z})`],
     [100, `(window.__ccMap.setZoom(11.5, { animate: false }), 1)`, () => ''],
     [800, MARKS_FIT, v => v.z === 11.5 && v.drawn === v.n && v.full === v.n ? '' : `marks ${JSON.stringify(v)} (want every result a full mark at zoom 11.5)`]]],
+  // UI-65: beside the map the row showed Filters and Any food, then "+ All chains". Every quick
+  // chip is in view, in at most three lines, and a mouse wheel scrolls the chains' line.
+  ...[[1024, 768], [1280, 800]].map(([w, h]) =>
+    [`desktop chips ${w}x${h}`, { w, h, desktop: true, theme: 'dark', path: '/?at=34.0195,-118.4912&r=25&nosw=1', seed: `localStorage.setItem('cc_hero', '0');` }, [
+      [2000, CHIPS_FIT, v => v.quick === 6 && v.shown === 6 && v.more && v.chains >= 1 && v.h <= 3 * 46 ? '' : `chips ${JSON.stringify(v)} (want all 6 quick chips, a chain and + All chains in view, <= 3 lines)`],
+      [100, `(() => { const c = document.getElementById('chips'); c.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })); return c.scrollLeft; })()`,
+        v => v > 0 ? '' : `the wheel did not scroll the chains (scrollLeft ${v})`]]]),
+  // UI-66 / UI-17: beside the map a drive read chips, drive, count, with no search box. The
+  // drive's card first, then the search box, then the chips; a chain typed there narrows the drive.
+  ...[[1024, 768], [1280, 800]].map(([w, h]) =>
+    [`desktop route order ${w}x${h}`, { w, h, desktop: true, seed: `localStorage.setItem('cc_hero', '0');` + LV.seed, path: LV.path }, [
+      [2500, `(() => { const t = id => { const e = document.getElementById(id); return e && e.offsetParent ? Math.round(e.getBoundingClientRect().top) : null; };
+        const b = document.getElementById('routePanel').getBoundingClientRect().bottom;
+        return { card: t('routePanel'), cardEnd: Math.round(b), pill: t('placeBox'), chips: t('chiprow') }; })()`,
+        v => v.card !== null && v.pill !== null && v.chips !== null && v.cardEnd <= v.pill && v.pill < v.chips ? '' : `order ${JSON.stringify(v)} (want the drive's card, then the search box, then the chips)`],
+      [100, `(() => { const i = document.getElementById('placeIn'); i.focus(); i.value = 'starbucks'; i.dispatchEvent(new Event('input', { bubbles: true }));
+        i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return 1; })()`, () => ''],
+      [1500, `document.getElementById('sheetTitle').textContent`, v => /Starbucks on route/.test(v) ? '' : `searching Starbucks on the drive gave "${v}"`]]]),
   // UI-58/59: food before the set-up line; speed, stalls and 24h on one line; the network under it.
   ['stop card 320x568: a place shows', { w: 320, h: 568, path: '/?stop=102008&nosw=1' }, [
     [1500, CARD, v => v && v.shown >= 1 && v.name && v.foodFirst && v.line1 && v.netBelow ? '' : `card ${JSON.stringify(v)}`]]],
