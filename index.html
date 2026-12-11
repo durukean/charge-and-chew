@@ -1950,7 +1950,7 @@ async function setL2(on, quiet) {
   }
   matchVer++;
   try { localStorage.setItem('cc_l2', showL2 ? '1' : '0'); } catch (e) {}
-  syncL2UI();
+  syncL2UI(); syncFavN();
   if (route) applyCorridor(route.verts, route.mi, route.hr, route.hwy); else { render(); syncUrl(); }
 }
 function syncL2UI() {
@@ -2157,9 +2157,16 @@ function toast(msg) {
   // Long enough to read: a fixed 2.2 s cut the longer ones off mid-sentence.
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), Math.max(2200, Math.min(5000, String(msg).length * 55)));
 }
+/* Saved stops the data has now. A refresh drops sites (434 on 12-08): their ids stay stored,
+   untouched (nothing the user saved is deleted, and a site can come back), but the badge and the
+   messages count only the stops the list can show, so "3" over a list of 1, or "None of your 2
+   saved stops are here" then "Show all" showing nothing, can't happen (BUG-C09). A saved Level 2
+   stop counts once level2.js is loaded, which is also when the list can show it. */
+const favLive = () => { let n = 0; for (const id of favs) if (byId[id]) n++; return n; };
+const syncFavN = () => { $('favN').textContent = favLive() || ''; };
 const saveFavs = () => {
   localStorage.setItem('cc_favs', JSON.stringify([...favs]));
-  $('favN').textContent = favs.size || '';
+  syncFavN();
 };
 
 /* ───────── map ───────── */
@@ -2898,7 +2905,9 @@ function visibleSites() {
     sortByKey(out, s => hav(o.lat, o.lon, s.lat, s.lon));
   }
   else if (sortBy === 'stalls') sortByKey(out, s => -s.stalls);
-  else if (sortBy === 'power') sortByKey(out, s => -s.kw);
+  // By the chosen plug's power, as the rows and the kW filter read it: the site's top kW put a
+  // 150 kW-CCS site above three 400 kW-CCS ones with CCS picked (BUG-C14).
+  else if (sortBy === 'power') sortByKey(out, s => -kwFor(s, F.plug));
   else if (sortBy === 'charge' && carInfo()) sortByKey(out, s => chargeOr(s));
   else sortByKey(out, s => bestWalk(s));
   /* Dealership lots go after the public stations, in the same order among themselves: on
@@ -3205,8 +3214,9 @@ function renderList(vis) {
 
   /* Saved stops, none of them here: "0 stops saved" over "None of your 4 saved stops are in
      this area" read as if the four were gone (UI-46). Say how many are saved, and that none is here. */
-  $('sheetTitle').innerHTML = cat === 'fav' && !vis.length && favs.size
-    ? `${favs.size.toLocaleString()} saved <em>· none ${route ? (route.hwy ? 'on ' + esc(route.hwy) : 'on this route') : 'here'}</em>`
+  const nFav = cat === 'fav' ? favLive() : 0;
+  $('sheetTitle').innerHTML = cat === 'fav' && !vis.length && nFav
+    ? `${nFav.toLocaleString()} saved <em>· none ${route ? (route.hwy ? 'on ' + esc(route.hwy) : 'on this route') : 'here'}</em>`
     : (filtering || route || center)
     ? `${vis.length.toLocaleString()} stop${vis.length === 1 ? '' : 's'} <em>${[filtering ? (cat === 'fav' ? 'saved'
         // "near Any food" read like a typo; a category alone is a phrase of its own
@@ -3247,9 +3257,11 @@ function renderList(vis) {
     /* "No saved stops yet" with a 1 on the star chip is a contradiction; the stop is just
        outside the current area. Say so, and offer the way out. */
     $('list').innerHTML = cat === 'fav'
-      ? (favs.size
-          ? `<div class="empty"><b>${favs.size === 1 ? 'Your saved stop isn\'t' : `None of your ${favs.size} saved stops are`} in this area</b>
+      ? (nFav
+          ? `<div class="empty"><b>${nFav === 1 ? 'Your saved stop isn\'t' : `None of your ${nFav} saved stops are`} in this area</b>
              <button class="fball" id="favAll">Show all saved stops</button></div>`
+          : favs.size
+          ? `<div class="empty"><b>No saved stops to show</b>${favs.size === 1 ? 'The stop you saved is' : 'The stops you saved are'} no longer in the charger data${showL2 ? '' : ', or ' + (favs.size === 1 ? 'is a Level 2 charger' : 'are Level 2 chargers') + ' (Filters, Include Level 2)'}. Tap ☆ on any stop to save it here.</div>`
           : '<div class="empty"><b>No saved stops yet</b>Tap ☆ on any stop to save it here.</div>')
       : `<div class="empty">${fix}</div>`;
     const nx = $('nearestX');
@@ -3526,7 +3538,7 @@ $('savedChip').onclick = () => {
   cat = cat === 'fav' ? 'all' : 'fav';
   $('savedChip').classList.toggle('on', cat === 'fav');
   render();
-  if (cat === 'fav' && favs.size) {
+  if (cat === 'fav' && favLive()) {
     setSheet('mid');
     // With no area or route, frame the saved stops: the map otherwise stayed where it was,
     // often with none of them in view.
@@ -8259,6 +8271,7 @@ const focusables = el => [...el.querySelectorAll('a[href], button:not([disabled]
   .filter(x => x.offsetParent !== null || x === document.activeElement);
 (function () {
   const before = {};
+  let escAt = -1e9;
   const sync = d => {
     const isOpen = d.open();
     if (isOpen && !before[d.id]) {
@@ -8277,7 +8290,11 @@ const focusables = el => [...el.querySelectorAll('a[href], button:not([disabled]
       }, 0);
     } else if (!isOpen && before[d.id]) {
       const back = before[d.id]; before[d.id] = null;
-      if (back && back.isConnected && back.focus) back.focus();
+      if (back && back !== document.body && back.isConnected && back.focus) back.focus();
+      /* Nothing to go back to (the welcome card opens with the page): after Escape, the search
+         box, where "Skip to search" goes; focus was left on <body> (BUG-C23). Only for Escape: a
+         tap would raise a phone's keyboard, and Plan or a chain tile has its own next step. */
+      else if (performance.now() - escAt < 1000) $('placeIn').focus({ preventScroll: true });
     }
   };
   for (const d of DIALOGS) {
@@ -8286,7 +8303,7 @@ const focusables = el => [...el.querySelectorAll('a[href], button:not([disabled]
   }
   document.addEventListener('keydown', e => {
     const d = topDialog(); if (!d) return;
-    if (e.key === 'Escape') { e.preventDefault(); d.close(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); escAt = performance.now(); d.close(); return; }
     if (e.key !== 'Tab') return;
     const f = focusables($(d.id)); if (!f.length) return;
     const first = f[0], last = f[f.length - 1];

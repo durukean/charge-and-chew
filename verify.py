@@ -762,8 +762,8 @@ check("t.matches('[role=\"button\"]:not(button):not(a)')" in _html,
 for _dlg in ("hero", "picker", "filters", "carPicker", "about"):
     check(re.search(r'id="%s"[^>]*role="dialog" aria-modal="true"' % _dlg, _html) is not None,
           f"#{_dlg} is no longer marked up as a modal dialog")
-check("if (e.key === 'Escape') { e.preventDefault(); d.close(); return; }" in _html
-      and "if (back && back.isConnected && back.focus) back.focus();" in _html,
+check("if (e.key === 'Escape') { e.preventDefault(); escAt = performance.now(); d.close(); return; }" in _html
+      and "if (back && back !== document.body && back.isConnected && back.focus) back.focus();" in _html,
       "dialogs no longer close on Escape or return focus to where it was")
 check("$('placeIn').setAttribute('aria-activedescendant'" in _html,
       "the highlighted search suggestion is not announced to screen readers again")
@@ -2883,7 +2883,7 @@ check(re.search(r"\.breaks \.bh small\{[^}]*white-space:nowrap\}", _css) is not 
       and "@media(max-width:359px){.breaks .bh small{display:block;margin:2px 0 0}}" in _css,
       "the breaks card's subtitle can orphan a word again (UI-45)")
 # UI-46: saved stops with none here say how many are saved, not "0 stops saved".
-check("$('sheetTitle').innerHTML = cat === 'fav' && !vis.length && favs.size\n    ? `${favs.size.toLocaleString()} saved <em>· none " in _html,
+check("$('sheetTitle').innerHTML = cat === 'fav' && !vis.length && nFav\n    ? `${nFav.toLocaleString()} saved <em>· none " in _html,
       "the Saved title says '0 stops saved' when the saved stops are elsewhere (UI-46)")
 # UI-47: a drive's destinations are sorted by distance from the start and say "N mi away".
 check("function routeOrigin(t) {" in _html
@@ -3006,6 +3006,17 @@ check(_live("if (window.MutationObserver) new MutationObserver(tsa).observe(r, {
 # UI-69: the search examples in plain words.
 check("${SUGG_TAG[s.note] ? `<small>${SUGG_TAG[s.note]}</small>` : ''}</button>" in _html and "<small>${esc(s.note)}</small>" not in _html,
       "the search examples show their data-source jargon again ('instant', 'live', 'brand'; UI-69)")
+# BUG-C09 / C14 / C23
+check(_live("const favLive = () => { let n = 0; for (const id of favs) if (byId[id]) n++; return n; };")
+      and _live("const syncFavN = () => { $('favN').textContent = favLive() || ''; };")
+      and _live("syncL2UI(); syncFavN();") and "favs.size ?" not in _html and "favs.size.toLocaleString" not in _html,
+      "the saved badge or messages count stops the data no longer has (BUG-C09)")
+check("localStorage.setItem('cc_favs', JSON.stringify([...favs]));" in _html and "favs.delete(id)" in _html and _html.count("favs.delete(") == 1,
+      "saved ids are pruned somewhere other than the user's own unstar (BUG-C09: never delete them)")
+check(_live("else if (sortBy === 'power') sortByKey(out, s => -kwFor(s, F.plug));"),
+      "the power sort ignores the chosen plug again (BUG-C14)")
+check(_live("else if (performance.now() - escAt < 1000) $('placeIn').focus({ preventScroll: true });"),
+      "Escape on the welcome card leaves focus on <body> again (BUG-C23)")
 
 print(f"checked data.js, {len(pages)} pages, sitemap, assets")
 for w in warn:   # on the runner, an annotation on the run's page, not a line in a long log

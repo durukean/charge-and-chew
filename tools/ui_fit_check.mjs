@@ -117,6 +117,25 @@ const CASES = [
     [500, `(() => { const u = document.getElementById('useLoc'), b = u.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
       return [[x, b.top - 8], [x, b.bottom + 8], [b.right + 8, y]].map(([px, py]) => u.contains(document.elementFromPoint(px, py))); })()`,
       v => v.every(Boolean) ? '' : `useLoc misses a tap 8 px off its edge: ${JSON.stringify(v)}`]]],
+  // BUG-C09: two saved stops the refresh removed, one that exists.
+  ['saved stops that no longer exist', { geo: DENIED, seed: `localStorage.setItem('cc_hero', '0'); localStorage.setItem('cc_favs', '[251905,172043,375431]');` }, [
+    [1200, `(document.getElementById('savedChip').click(), 1)`, () => ''],
+    [600, `({ badge: document.getElementById('favN').textContent, rows: document.querySelectorAll('#list .row').length, stored: JSON.parse(localStorage.getItem('cc_favs')).length })`,
+      v => v.badge === '1' && v.rows === 1 && v.stored === 3 ? '' : `saved ${JSON.stringify(v)} (want badge 1, 1 row, all 3 ids still stored)`]]],
+  ['saved stops: none in this area', { geo: DENIED, path: '/?at=44.80,-68.77&nosw=1', seed: `localStorage.setItem('cc_hero', '0'); localStorage.setItem('cc_favs', '[251905,172043,375431]');` }, [
+    [1500, `(document.getElementById('savedChip').click(), 1)`, () => ''],
+    [600, `({ title: document.getElementById('sheetTitle').textContent, empty: (document.querySelector('#list .empty') || {}).textContent || '' })`,
+      v => /^1 saved/.test(v.title) && /Your saved stop isn.t in this area/.test(v.empty) ? '' : `saved here ${JSON.stringify(v)}`]]],
+  // BUG-C14: Fastest charger with CCS chosen, by the CCS kW the rows show.
+  ['power sort by the chosen plug', { w: 1280, h: 800, desktop: true, geo: DENIED, path: '/?at=34.05,-118.24&r=50&plug=ccs&nosw=1', seed: `localStorage.setItem('cc_hero', '0');` }, [
+    [1500, `(() => { for (let i = 0; i < 6 && document.getElementById('sortLbl').textContent !== 'Fastest charger'; i++) document.getElementById('sortBtn').click(); return document.getElementById('sortLbl').textContent; })()`, v => v === 'Fastest charger' ? '' : `sort "${v}"`],
+    [500, `[...document.querySelectorAll('#list .row')].slice(0, 12).map(r => +((r.querySelector('s.spd') || {}).textContent || '0').replace(/[^\\d]/g, ''))`,
+      v => v.length >= 8 && v.every((x, i) => !i || x <= v[i - 1]) ? '' : `kW down the list ${JSON.stringify(v)}`]]],
+  // BUG-C23: Escape on the first-run welcome card, nothing to go back to: the search box.
+  ['Escape on the welcome card', { w: 1280, h: 800, desktop: true, geo: DENIED, key: 'Escape' }, [
+    [1200, `({ hero: document.getElementById('hero').classList.contains('show') })`, v => v.hero ? '' : 'no welcome card on a first run'],
+    [600, `({ hero: document.getElementById('hero').classList.contains('show'), focus: document.activeElement && document.activeElement.id })`,
+      v => !v.hero && v.focus === 'placeIn' ? '' : `after Escape ${JSON.stringify(v)} (want the card closed, focus in #placeIn)`]]],
 ];
 
 async function main() {
