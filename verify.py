@@ -2030,6 +2030,23 @@ check(not _c19 and _bdm.city_case("los Angeles") == "Los Angeles" and _bdm.city_
       and re.search(r'(?m)^        if s\.get\("city"\): s\["city"\] = city_case\(s\["city"\]\)$', _bsrc)
       and re.search(r'(?m)^    stats\["city"\] = fix_address_cities\(kept\)$', _bsrc),
       f"city fields: a lower-case or address city is back in the data or its fix left the build (BUG-C19): {_c19[:4]}")
+# BUG-C20 (2026-12-10): station names that were internal codes ("COM1-1" was the first row for
+# "nyc", "L840", "Txb #65", "620", "6345 US"), whole names cut with "…" for length, a host in
+# brackets in front ("(Wawa) - Alachua, FL"), "Southboun". After de-duplication only (UI-36).
+_c20 = [(x["id"], x["name"]) for x in D["sites"] if (_bdm.is_code(x["name"]) and x["name"] != (x.get("street") or "").strip())
+        or re.match(r"^\([^()]*\)\s*[-–]", x["name"]) or re.search(r"\b(?:Southboun|Northboun|Coutny)\b", x["name"])
+        or (x["name"].endswith("\u2026") and len(_raw36.get(x["id"], "").strip()) != _lim36)]
+check(not _c20 and all(_bdm.is_code(n) for n in ("COM1-1", "L840", "HSM1", "CPWS1", "Txb #65", "620", "6345 US", "Unk L8-01", "Commercial 1 Com1", "DC GT", "N 3Rd St EV"))
+      and not any(_bdm.is_code(n) for n in ("Lot 27", "Bay 13", "Wawa #655", "One9", "Home2Suites", "H-E-B", "KFC", "Glendive, MT", "Phillips 66"))
+      and _bdm.uncode("6345 US", "6345 US 49", "Paragould", "EV Connect") == "6345 US 49"
+      and _bdm.uncode("COM1-1", "Station entrance located on 24th St. between", "New York", "ChargePoint") == "ChargePoint \u00b7 New York"
+      and _bdm.uncode("620", "", "Smithton", "Non-Networked") == "Charger \u00b7 Smithton"
+      and _bdm.uncode("(Wawa) - Alachua, FL") == "Alachua, FL" and _bdm.uncode("Milford, CT - Southboun") == "Milford, CT - Southbound"
+      and _bdm.display_name("Florida Power & Light - EVolution - West Palm Beach Turnpike Service Plaza", "FPL EVolution", False) == "West Palm Beach Turnpike Service Plaza"
+      and _bdm.display_name("Whitestone Group Hampton Inn and Suites DFW Airport South (Fort Worth, TX)", "Electrify America", False) == "Whitestone Group Hampton Inn and Suites DFW Airport South"
+      and re.search(r'(?m)^        s\["name"\] = uncode\(s\["name"\], s\.get\("street"\), s\.get\("city"\), s\.get\("net"\)\)$', _bsrc)
+      and re.search(r'(?m)^        n = _shorten\(n, net\)$', _bsrc),
+      f"station names: a code, a length cut, a bracketed host or an upstream typo is back (BUG-C20): {_c20[:4]}")
 # Guide pages (batch B): one theme-color the head script sets with the theme (UI-37); a footer
 # link row apart from the credits (UI-38); "I-95" kept whole and no "…." (UI-39); one action on
 # the guides home (UI-42). Checked on the generated pages, not only in build.py.

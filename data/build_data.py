@@ -154,9 +154,26 @@ def display_name(n, net, cut):
         t = _re.sub(r'\s+[-–]\s+Tesla(?:\s+S[a-z]*)?$', '', n)
         if t != n and len(t) >= 4:
             n, cut = t, False
+    if not cut and len(n) > NAME_MAX:
+        n = _shorten(n, net)
     if cut or len(n) > NAME_MAX:
         n = n[:NAME_MAX].rsplit(' ', 1)[0].rstrip(' -–—,·(') + '…'
     return n
+
+
+def _shorten(n, net):
+    """A whole name too long for a row loses what other lines already say before it is cut (BUG-C20):
+    a "(Fort Worth, TX)" or ", IL" at the end (the address line has it), then a leading " - " part
+    that is the network or, while still too long, the operator ("Florida Power & Light - EVolution -
+    West Palm Beach Turnpike Service Plaza" -> "West Palm Beach Turnpike Service Plaza")."""
+    t = _re.sub(r"\s*\([^()]*\)$", "", n)
+    t = _re.sub(r",\s*[A-Z]{2}$", "", t)
+    segs = _re.split(r"\s+[-–]\s+", t)
+    netw = set(_re.findall(r"[a-z]+", (net or "").lower()))
+    while len(segs) > 1 and (len(" - ".join(segs)) > NAME_MAX or set(_re.findall(r"[a-z]+", segs[0].lower())) <= netw):
+        segs = segs[1:]
+    t = " - ".join(segs)
+    return t if len(t) >= 4 else n
 
 # What a name means once its trailing number is gone (first-run 2026-11-28). The unit-code strip
 # above runs before de-duplication and must stay as it is, but it also took the number off names
@@ -213,6 +230,53 @@ def ungeneric(n, raw, street="", city="", counted=False):
             return (title_case(n) if n.isupper() else n) + " " + m[-1].group(2).upper()   # "BAY" -> "Bay 13"
     if len(w) == 1 and last in _GENERIC_WORD:
         return (street or "").strip() or f"Charger · {city or ''}".strip(" ·")
+    return n
+
+
+# Names that are codes, cut or carry a network tag in front (BUG-C20, 2026-12-10). Display only:
+# after de-duplication, like display_name() and ungeneric() (the UI-36 trap).
+_TYPO = {"southboun": "Southbound", "northboun": "Northbound", "eastboun": "Eastbound",
+         "westboun": "Westbound", "coutny": "County"}
+# Words in a code name that are not a name: "Unk L8-01", "Commercial 1 Com1", "EV CS", "DC GT".
+_CODE_WORDS = {"dc", "ev", "evse", "unk", "com", "commercial", "cs", "pl", "hpc", "cpe", "lev"}
+
+
+def is_code(n):
+    """A name that is an internal code: one token like "HSM1", "L840", "620", "Txb #65" (letters
+    with no vowel, then a number), or no word of three letters at all ("DC CR4", "Mb-Cp-01", "N 3Rd St EV", "L582 Cl2-Pl1")."""
+    m = _re.fullmatch(r"([A-Za-z]{0,4})\s?#?\s?\d[\w#-]*", n)
+    if m and not _re.search(r"[AEIOUYaeiouy]", m.group(1)) and not _re.search(r"[A-Za-z]{4,}", n[m.end(1):]):
+        return True                        # but not "Lot 27", "Wawa #655", "One9", "Home2Suites"
+    for w in n.split():
+        w = w.strip(",;:()/[]\"")
+        if _re.fullmatch(r"[A-Za-z][A-Za-z'&.-]*", w) and sum(c.isalpha() for c in w) >= 3 and w.lower().strip(".") not in _CODE_WORDS:
+            return False                   # a word: "Glendive,", "H-E-B", "KFC"
+        if any(r.lower() not in _CODE_WORDS and (len(r) >= 4 or _re.search(r"[aeiouy]", r, _re.I))
+               for r in _re.findall(r"[A-Za-z]{3,}", w)):
+            return False                   # a word inside a token: "Home2Suites", "One9", "Doubleday_Field"
+    return True
+
+
+def _addressy(t):
+    """A street that reads as an address ("1950 Orion Dr", "6345 US 49"), not a sentence
+    ("Station entrance located on 24th St. between")."""
+    return bool(t) and bool(_re.match(r"\d", t)) and len(t.split()) <= 7
+
+
+def uncode(n, street="", city="", net=""):
+    """The display name a driver can read: an upstream typo fixed ("Milford, CT - Southboun"),
+    the host in brackets in front dropped ("(Wawa) - Alachua, FL" -> "Alachua, FL"), and a code
+    name replaced by its street, else "<Network> · <city>"."""
+    n = _re.sub(r"\b[A-Za-z]+\b", lambda m: _TYPO.get(m.group(0).lower(), m.group(0)), n)
+    t = _re.sub(r"^\([^()]{2,40}\)\s*(?:[-–]\s*)?", "", n)
+    if t != n and len(t) >= 4 and not is_code(t):
+        n = t
+    if is_code(n):
+        st = (street or "").strip()
+        if _addressy(st):
+            return st
+        who = net if net and not _re.match(r"non-?networked", net, _re.I) else "Charger"
+        return f"{who} · {city}" if city else who
     return n
 
 
@@ -364,9 +428,20 @@ def clean(sites):
     stats["dup"] = len(kept) - len(deduped)
 
     deduped, stats["ports"] = merge_ports(deduped)
+    coded = []
     for s in deduped:
         s["name"] = ungeneric(display_name(s["name"], s.get("net"), s.pop("_cut", False)),
                               s.pop("_raw", ""), s.get("street"), s.get("city"), s.pop("_cnt", False))
+        n0 = s["name"]
+        s["name"] = uncode(s["name"], s.get("street"), s.get("city"), s.get("net"))
+        if s["name"] != n0 and is_code(n0):
+            coded.append(s)
+    # Two cabinets of one site that were both codes ("L582 CL1-PL1" / "L582 CL2-PL1", 3860 South
+    # Cobb Drive) now share one street name: they are one stop, merged as merge_ports() does.
+    merged, n = merge_ports(coded)
+    gone = {id(x) for x in coded} - {id(x) for x in merged}
+    deduped = [s for s in deduped if id(s) not in gone]
+    stats["ports"] += n
 
     for s in deduped:
         if DEALER_RE.search(s["name"]):
