@@ -4,14 +4,40 @@ Everything App Store Connect asks for. 1.0.5 released 2026-10-19; 1.0.6 (build 3
 released 2026-10-20; 1.0.7 (build 36) released 2026-10-22; **1.0.8** (build 39, search audit
 fixes) approved 2026-10-26 and never released: it is folded into **1.1.0** (build 45, READY_FOR_SALE).
 **1.1.1** (build 46) released automatically after approval and was live 2026-11-28.
-**1.1.2** (build 47) is **live**, released 2026-11-29 (the public lookup shows 1.1.2 on
-2026-12-10). The 12-08 and 12-10 web fixes are not in it: they need a 1.1.3 build, which waits
-for the user's go-ahead. The old-design preview video is gone and still needs re-recording in
+**1.1.2** (build 47) is **live**, released 2026-11-29. **1.1.3** (build 48) carries the
+2026-12-08…12-11 web fixes and was submitted 2026-12-11 with MANUAL release. The old-design preview video is gone and still needs re-recording in
 the new design.
 
 **Name** (30): `Charge & Chew: EV Stops`
 **Subtitle** (30): `Fast chargers near good food`
 **Category:** Navigation · secondary Travel · **Age:** 4+ · **Price:** Free
+
+---
+
+## 1.1.3 (build 48, submitted 2026-12-11; release MANUAL)
+
+Everything on the web from 2026-12-08 to 2026-12-11 (batches D–G, the data clean-up, the
+analytics bot filter), plus two fixes found in the 1.1.3 simulator pass: a refused location no
+longer brings up the Settings alert at every launch, and with Larger Text the map's cluster
+counts and credit keep their size. Built from branch director/ios-113-2026-12-11. Release is
+MANUAL: do not release until the user says "release".
+
+**Promotional text:** unchanged (the everyday line). **Keywords, screenshots, age rating:** unchanged.
+
+**What's New:**
+> • Search understands states ("Texas", "In-N-Out in Nevada"), short forms ("LA to LV") and dates ("LA to Vegas on Dec 24", "for Christmas").
+> • Realistic charge times on 50–60 kW chargers: about 70 minutes for a Model Y, not nearly two hours.
+> • Stop cards show the food first, and Larger Text now fits everywhere.
+> • Said no to location? The app no longer asks you to open Settings every time it starts.
+> • Better breaks: no long walks across a highway. Clearer station names and towns.
+> • A real iPad layout and a tidier map in busy cities.
+
+**Review notes** (the 1.1.2 notes, "what is new" steps replaced):
+> WHAT IS NEW IN 1.1.3 — how to try it:
+> 1. On first launch the welcome card appears at once, while iOS asks for location. Tap Don't Allow: no further alert, now or on later launches. Everything below works without location.
+> 2. Search:  LA to Las Vegas on Dec 24   — the plan is for December 24, with timed breaks (e.g. 12:30 pm Lunch in Primm, NV).
+> 3. Search:  Texas   — every fast charger in Texas with food nearby.
+> 4. Tap a break: the stop card lists the restaurants first. "Add to calendar" uses write-only EventKit access; declining offers Share File (.ics).
 
 ---
 
