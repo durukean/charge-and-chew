@@ -7626,9 +7626,16 @@ function breakPicks(vis) {
         if (lk) { k = lk; w = lw; } else shut = s.h24 ? 1 : 2;
       }
       /* The strongest stop near the mark; failing any, the one nearest it. I-70 east of Salina
-         has no stop for 100 miles: skipping that mark left 5.5 h from dinner to the next break. */
-      const off = Math.abs(mi - target) > span ? Math.abs(mi - target) : 0;
-      const sc = [off, shut, -Math.min(s.kw || 0, 350), farWalk(s, k, w) ? 1 : 0, -Math.min(s.stalls || 0, 40), s.h24 ? 0 : 1, w];
+         has no stop for 100 miles: skipping that mark left 5.5 h from dinner to the next break.
+         Within one power class (under or from 100 kW, as for meals) a short walk on this side
+         of the road comes before more kW: Murfreesboro's 500 kW charger with Subway a 10-minute
+         walk across the highway beat a Supercharger with food a minute away (BUG-C15). Outside the
+         window, where the nearest stop wins, food across the highway and a charger under 100 kW
+         each count as 10 more minutes of driving (a 5-minute walk on this side does not: Hammond
+         kept its 120 kW Ford over a 62 kW dealer). */
+      const far = farWalk(s, k, w) ? 1 : 0, xh = s.xh && s.xh.indexOf(k) >= 0 ? 1 : 0, d = Math.abs(mi - target);
+      const slow = (s.kw || 0) < 100 ? 1 : 0, off = d > span ? d + (xh + slow) * 10 / perMin : 0;
+      const sc = [off, shut, slow, far, -Math.min(s.kw || 0, 350), -Math.min(s.stalls || 0, 40), s.h24 ? 0 : 1, w];
       if (!pick || lexLess(sc, pickScore)) { pick = { s, walk: w, k, meal: null, mi, ms }; pickScore = sc; }
     }
     if (pick) { picks.push(pick); last = pick.mi; extra += DWELL_BREAK; }

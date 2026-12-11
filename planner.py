@@ -319,8 +319,12 @@ class Plan:
                     lk, lw = self._nearest(s, [x for x in keys if x in LATE], m)
                     if lk: k, w = lk, lw
                     else: shut = 1 if s.get("h24") else 2
-                off = abs(mi - target) if abs(mi - target) > span else 0
-                sc = [off, shut, -min(s.get("kw") or 0, 350), 1 if self._far(s, k, w) else 0,
+                # A short walk before more kW within a power class; outside the window food across
+                # the highway and a charger under 100 kW each count as 10 more minutes of driving (BUG-C15).
+                far, kw, d = 1 if self._far(s, k, w) else 0, s.get("kw") or 0, abs(mi - target)
+                xh, slow = 1 if k in (s.get("xh") or ()) else 0, 1 if kw < 100 else 0
+                off = d + (xh + slow) * 10 / per_min if d > span else 0
+                sc = [off, shut, slow, far, -min(kw, 350),
                       -min(s.get("stalls") or 0, 40), 0 if s.get("h24") else 1, w]
                 if not pick or sc < pick_sc:
                     pick, pick_sc = {"s": s, "walk": w, "k": k, "meal": None, "mi": mi, "ms": ms}, sc

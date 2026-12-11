@@ -1473,7 +1473,7 @@ check("if (!next) break;\n      had.add(next.key); picks.push(next); last = next
       and "if (pick) { picks.push(pick); last = pick.mi; extra += DWELL_BREAK; }" in _bp,
       "suggested breaks no longer count the time spent at earlier stops")
 # Night breaks go somewhere likely open: Starbucks at 2:35 am on LA -> New York leaving at 9 pm.
-check("const sc = [off, shut, -Math.min(s.kw || 0, 350)" in _bp and "keys.filter(x => LATE.has(x))" in _bp
+check("const sc = [off, shut, slow, far, -Math.min(s.kw || 0, 350)" in _bp and "keys.filter(x => LATE.has(x))" in _bp
       and "if (lk) { k = lk; w = lw; } else shut = s.h24 ? 1 : 2;" in _bp,
       "breaks between 10 pm and 6 am no longer prefer late-night chains or 24-hour sites")
 check("const arrive = t0 + route.hr * 3600000 + picks.reduce((a, p) => a + dwellOf(p), 0) * 60000;" in _html,
@@ -2056,6 +2056,20 @@ check(_bdm._same_site(_c22("1715 N Brown Rd", 33.99489), _c22("1715 North Brown 
       and not _bdm._same_site(_c22("1715 Brown Plaza", 33.99489), _c22("Kroger Market", 33.99490))
       and 171737 not in _byid and 376650 in _byid and 149299 in _byid and 470870 in _byid,
       "a site listed twice under two spellings of its address is two stops again, or Bay Plaza's two installations merged (BUG-C22)")
+# BUG-C15 (2026-12-10): a break took Murfreesboro's 500 kW Buc-ee's charger, Subway a 10-minute walk
+# across the highway, over a 325 kW Supercharger with Wendy's a minute away. Within a power class
+# a short walk now comes before kW, and outside the window food across the highway counts as 10
+# more minutes of driving. The app and planner.py the same; the trip page shows it.
+import planner as _pl15
+_bk = _html[_html.index("const target = last + gap / (n + 1)"):_html.index("if (pick) { picks.push(pick);")]
+_pk = open(os.path.join(HERE, "planner.py")).read()
+_an = os.path.join(HERE, "trip", "atlanta-to-nashville", "index.html")
+check(re.search(r"(?m)^\s*const slow = \(s\.kw \|\| 0\) < 100 \? 1 : 0, off = d > span \? d \+ \(xh \+ slow\) \* 10 / perMin : 0;$", _bk)
+      and re.search(r"(?m)^\s*const sc = \[off, shut, slow, far, -Math\.min\(s\.kw \|\| 0, 350\),", _bk)
+      and re.search(r"(?m)^\s*off = d \+ \(xh \+ slow\) \* 10 / per_min if d > span else 0$", _pk)
+      and re.search(r"(?m)^\s*sc = \[off, shut, slow, far, -min\(kw, 350\),$", _pk)
+      and os.path.exists(_an) and (lambda t: "stop=367755" in t and "stop=473664" not in t)(open(_an).read().split('<table class="trip plan">')[1].split("</table>")[0]),
+      "breaks: kW beats a short walk again, or an across-highway walk is not counted outside the window (BUG-C15)")
 # Guide pages (batch B): one theme-color the head script sets with the theme (UI-37); a footer
 # link row apart from the credits (UI-38); "I-95" kept whole and no "…." (UI-39); one action on
 # the guides home (UI-42). Checked on the generated pages, not only in build.py.
@@ -2720,7 +2734,8 @@ console.log(f.length ? f.join("\n") : "OK");"""], capture_output=True, text=True
 
 # ---- Across the highway (batch 8) [B8-H] ----
 check(re.search(r"const sc = \[off > 75 \? 2 : off > 45 \? 1 : 0, farWalk\(s, k, w\) \? 1 : 0,", _html) is not None
-      and "const sc = [off, shut, -Math.min(s.kw || 0, 350), farWalk(s, k, w) ? 1 : 0," in _html
+      and "const far = farWalk(s, k, w) ? 1 : 0, xh = s.xh && s.xh.indexOf(k) >= 0 ? 1 : 0, d = Math.abs(mi - target);" in _html
+      and "const sc = [off, shut, slow, far, -Math.min(s.kw || 0, 350)," in _html
       and "const sc = [s.lvl === 2 ? 1 : 0, k ? 0 : 1, kw < 100 ? 1 : 0, farWalk(s, k, w) ? 1 : 0," in _html,
       "meals, breaks or the route list rank a walk across a highway as a short one again (farWalk)")
 check("<i>${walkMin(walkTo(s, k, v))} min</i>${xhAll ? '' : xhMark(s, k)}</span>" in _html
