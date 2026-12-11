@@ -64,7 +64,7 @@ function pagePlan(html) {
       rows.push({ kind: 'gap', clock, len: +(td[1].match(/No fast charger for (\d+) mi/) || [])[1], from: +(td[1].match(/from mile (\d+)/) || [])[1] });
       continue;
     }
-    const food = (td[3].match(/<b>([\s\S]*?)<\/b> (\d+) min/) || []);
+    const food = (td[3].match(/<b>([\s\S]*?)<\/b> (?:<i class="wm">)?(\d+) min/) || []);
     rows.push({ kind: 'stop', clock, label: text((td[0].match(/<i class="ml[^"]*">([^<]*)<\/i>/) || [])[1] || ''),
       mile: +(td[0].match(/mile (\d+)/) || [])[1], id: +(td[1].match(/stop=(\d+)/) || [])[1],
       k: food[1] ? text(food[1]) : '', walk: food[2] ? +food[2] : null });

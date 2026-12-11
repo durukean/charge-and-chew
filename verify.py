@@ -1068,10 +1068,10 @@ if os.path.exists(_trips):
                 continue
             _lab = re.search(r'<i class="ml[^"]*">([^<]*)</i> &middot; mile (\d+)', _r)
             _sid = re.search(r"leave=0800&amp;stop=(\d+)", _r)
-            _k = re.search(r'<td>(?:<span class="nw">)?[^<]*<b>(.*?)</b> (\d+) min', _r.split("</td>")[3] + "</td>") if _r.count("</td>") >= 4 else None
+            _k = re.search(r'<td>(?:<span class="nw">)?[^<]*<b>(.*?)</b> (?:<i class="wm">)?(\d+) min', _r.split("</td>")[3] + "</td>") if _r.count("</td>") >= 4 else None
             # Each "🌮 Taco Bell 1 min" is one nowrap unit: phones broke it as "Denny's 3 / min,".
             _fc = _r.split("</td>")[3] if _r.count("</td>") >= 4 else ""
-            if re.sub(r'<span class="nw">(?:(?!</?span)[^<]|<b>|</b>|<span class="nw">[^<]*</span>)*? \d+ min(?:<small class="xh"[^>]*>across hwy</small>)?</span>', "", _fc).count(" min"):
+            if re.sub(r'<span class="nw">(?:(?!</?span)[^<]|<b>|</b>|<span class="nw">[^<]*</span>)*? (?:<i class="wm">)?\d+ min(?:</i>)?(?:<small class="xh"[^>]*>across hwy</small>)?</span>', "", _fc).count(" min"):
                 _bad_plan.append(f"{_sl}: a 'name N min' in the plan's food cell can break across lines")
             if not (_lab and _sid and int(_sid.group(1)) in _sites):
                 _bad_plan.append(f"{_sl}: a stop row without a label, a mile or a real stop link"); continue
@@ -2785,8 +2785,8 @@ check(_pp0._nearest(_s13, ["Taco Bell", "Chipotle"], {"Taco Bell": [5, 0], "Chip
       "planner.py ranks a walk across a highway like the app no longer (_nearest / _far)")
 # Static pages say it too: the generator's chips and the trip plan's food cells.
 _bpy = open(os.path.join(HERE, "build.py")).read()
-check("<i>{mins(d)} min</i>{xh_mark(s, k)}</span>" in _bpy and "{r['walk']} min{xh_mark(s, k)}</span>" in _bpy
-      and "{mins(d)} min{xh_mark(s, x)}</span>" in _bpy and "key=lambda x: (x[0] != focus, x[0] in xh, x[1])" in _bpy,
+check("<i>{mins(d)} min</i>{xh_mark(s, k)}</span>" in _bpy and "{r['walk']} min</i>{xh_mark(s, k)}</span>" in _bpy
+      and "{mins(d)} min</i>{xh_mark(s, x)}</span>" in _bpy and "key=lambda x: (x[0] != focus, x[0] in xh, x[1])" in _bpy,
       "build.py no longer marks walks across a highway on the pages (xh_mark)")
 _xh_bad, _xh_seen = [], 0
 _by = {s["id"]: s for s in D["sites"]}
@@ -3042,6 +3042,21 @@ if _cards_sample:
           "guide cards lost the app's quiet signals (24h, restroom likely, playground) (UI-55)")
 check("table.trip i.ml.meal{color:var(--chew);background:var(--chew-bg);padding:1px 7px;border-radius:999px}" in _css_pages,
       "the trip table's meal label is plain amber text, not the app's pill (UI-55)")
+# UI-72 (2026-12-10): a trip plan stop was four stacked lines on a phone, and the station name
+# "Burger King" under "Barstow, CA" read as the food. One charger line, no name that repeats the
+# town or a listed chain, the minutes in amber, the arrival's city kept whole. UI-88: a guide
+# card's "+6" sat alone on a line; it goes with the last chip.
+_t72 = open(os.path.join(HERE, "trip", "los-angeles-to-las-vegas", "index.html")).read().split('<table class="trip plan">')[1].split("</table>")[0]
+_an72 = open(os.path.join(HERE, "trip", "atlanta-to-nashville", "index.html")).read().split('<table class="trip plan">')[1].split("</table>")[0]
+_c88 = [c for doc in _cards_sample for c in re.findall(r'<div class="c">(.*?)</div>\n<div class="l">', doc, re.S)] if _cards_sample else []
+check('<td><span class="nw">500 kW &middot; 16 stalls</span></td>' in _t72 and "<br><small>Burger King</small>" not in _t72
+      and "<br><small>Prizm Outlets (Primm, NV)</small>" in _t72 and '<b>Burger King</b> <i class="wm">1 min</i>' in _t72
+      and '<b>Arrive in <span class="nw">Las Vegas, NV</span></b>' in _t72 and "<br><small>Murfreesboro, TN</small>" not in _an72
+      and "table.trip i.wm{font-style:normal;font-weight:700;color:var(--chew)}" in _css_pages
+      and _c88 and all(not re.search(r'</span><span class="plus">', c) or '<span class="tl">' in c for c in _c88)
+      and any(re.search(r'<span class="tl"><span>[^\n]*?</span><span class="plus">\+\d+</span></span>$', c) for c in _c88)
+      and ".card .c>span.tl{display:inline-flex;gap:7px;align-items:baseline;white-space:nowrap;background:none;padding:0;border-radius:0}" in _css_pages,
+      "trip plan rows stack four lines or repeat the food as the station name (UI-72), or a card's '+N' can sit alone (UI-88)")
 
 # ---- Batch D (2026-12-10) ----
 # UI-56: the empty state's subject (`what`) is built as HTML with its parts escaped; escaping it

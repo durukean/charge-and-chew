@@ -181,6 +181,11 @@ h1{font-family:var(--display);text-wrap:balance;font-size:clamp(24px,3.6vw,34px)
 .card .c{font-size:12.5px;margin-top:9px;display:flex;flex-wrap:wrap;gap:5px 7px;color:var(--txt)}
 .card .c>span{background:var(--chew-bg);border-radius:8px;padding:3px 9px}   /* the chip, not a name's own .nw span */
 .card .c>span.plus{background:none;color:var(--dim2);padding-left:2px}   /* "+N", as in the app (not .more: that is the "Showing 60 of N" box) */
+/* The last chip and "+N" as one unit, so "+6" never sits alone on a line (UI-88) */
+.card .c>span.tl{display:inline-flex;gap:7px;align-items:baseline;white-space:nowrap;background:none;padding:0;border-radius:0}
+.card .c>.tl>span:first-child{background:var(--chew-bg);border-radius:8px;padding:3px 9px}
+.card .c>.tl>span.plus{color:var(--dim2);padding-left:2px}
+.card .c>.tl>span i{font-style:normal;color:var(--chew);font-weight:700;margin-left:2px}
 /* The app's quiet signals (.sig): 24h on the speed line, and one signal a card shows at any hour (UI-55) */
 .card .sp .h24{font-weight:600;color:var(--txt)}
 .sig{display:inline-flex;align-items:center;gap:4px;font-weight:600;font-size:12px;color:var(--dim);white-space:nowrap}
@@ -255,6 +260,7 @@ table.trip small{color:var(--dim2);font-size:12.5px}
 table.trip td a{color:inherit;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
 table.trip i.ml{font-style:normal;font-weight:700;color:var(--dim)}
 table.trip i.ml.meal{color:var(--chew);background:var(--chew-bg);padding:1px 7px;border-radius:999px}   /* the app's meal pill (UI-55) */
+table.trip i.wm{font-style:normal;font-weight:700;color:var(--chew)}   /* walk minutes in amber, as in the app (UI-72) */
 table.trip tr.gap td b{color:var(--warn)}
 .plannote{color:var(--dim);font-size:14px;line-height:1.6;margin:-8px 0 22px}
 .faq{display:flex;flex-direction:column;gap:8px}
@@ -583,6 +589,8 @@ def site_card(s, focus, root):
     sg = planner.quiet_sig(s, RAW_MATCHES.get(s["id"], {}))
     sig = sig_html(sg) if sg else ""
     extra = f'<span class="plus">+{len(m) - CARD_CHIPS}</span>' if len(m) > CARD_CHIPS else ""
+    if extra and chains:                   # "+6" never on a line of its own: it goes with the last chip (UI-88)
+        chains[-1], extra = f'<span class="tl">{chains[-1]}{extra}</span>', ""
     return f"""<div class="card"><div class="lead">{mark_html(s.get("net", ""))}</div><div class="body">
 <div class="n">{esc(s['name'])}</div>
 <div class="sp">{spd}{stalls}{h24}<span>{net}</span>{sig}</div>
@@ -965,15 +973,22 @@ def trip_plan_html(plan, a, b, app):
                                                 if x != k and brands.get(x, {}).get("cat") == "food")[:2]]
         # Each "🌮 Taco Bell 1 min" is one unbreakable unit: on a phone the cell broke between
         # the number and "min" ("Denny's 3 / min,"), or left the emoji at the end of a line.
-        food = ([f"<span class=\"nw\">{brands[k]['e']} <b>{bn(k)}</b> {r['walk']} min{xh_mark(s, k)}</span>"] if k else []) + \
-               [f"<span class=\"nw\">{brands[x]['e']} {bn(x)} {mins(d)} min{xh_mark(s, x)}</span>" for d, x in others]
-        kw = s.get("kw") or 0
+        # The minutes in amber, as in the app (UI-72).
+        food = ([f"<span class=\"nw\">{brands[k]['e']} <b>{bn(k)}</b> <i class=\"wm\">{r['walk']} min</i>{xh_mark(s, k)}</span>"] if k else []) + \
+               [f"<span class=\"nw\">{brands[x]['e']} {bn(x)} <i class=\"wm\">{mins(d)} min</i>{xh_mark(s, x)}</span>" for d, x in others]
+        kw, st_ = s.get("kw") or 0, s.get("stalls", 0)
+        # One line for the charger ("500 kW · 16 stalls"; it was two), and no station name under the
+        # town when it only repeats the town or a chain in the food list ("Burger King" read as the
+        # food): four stacked lines per stop on a phone (UI-72).
+        same = {x.lower() for x in [place(s), s["city"]] + ([k] if k else []) + [x for _, x in others]}
+        sub_ = "" if s["name"].lower() in same else f'<br><small>{esc(s["name"])}</small>'
+        units = f'{st_} stall{"s" if st_ != 1 else ""}'
         trs.append(f'<tr><td>{when}<br><small><i class="ml{" meal" if r["label"] != "Break" else ""}">{r["label"]}</i> &middot; mile {r["mi"]}</small></td>'
-                   f'<td><a href="{app}&amp;stop={s["id"]}"><b>{esc(place(s))}</b></a><br><small>{esc(s["name"])}</small></td>'
-                   f'<td>{str(kw) + " kW" if kw else "&mdash;"}<br><small>{s.get("stalls", 0)} stall{"s" if s.get("stalls", 0) != 1 else ""}</small></td>'
+                   f'<td><a href="{app}&amp;stop={s["id"]}"><b>{esc(place(s))}</b></a>{sub_}</td>'
+                   f'<td><span class="nw">{str(kw) + " kW &middot; " if kw else ""}{units}</span></td>'
                    f'<td>{", ".join(food) or "&mdash;"}</td></tr>')
     trs.append(f'<tr><td><b>~{arr}</b>{"<br><small>next day</small>" if arr_day == 1 else ""}</td>'
-               f'<td><b>Arrive in {esc(b)}</b></td><td></td><td></td></tr>')
+               f'<td><b>Arrive in <span class="nw">{esc(b)}</span></b></td><td></td><td></td></tr>')
     table = ('<div class="tripwrap"><table class="trip plan"><thead><tr><th>When</th><th>Where</th>'
              f'<th>Charger</th><th>Food within a walk</th></tr></thead><tbody>{"".join(trs)}</tbody></table></div>')
     return sentence, table, short
