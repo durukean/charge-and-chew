@@ -389,7 +389,7 @@ def charge_min(s, car):
     kw = s.get("kw") or 0
     if s.get("conn", 0) & bit and s.get("pk"):
         kw = s["pk"][0 if bit == 1 else 1 if bit == 2 else 2] or s.get("kw") or 0
-    if not cmax: return None
+    if not cmax or not kw: return None     # no power listed: no estimate (BUG-C21)
     return jsround(charge_hours(bat, cmax, kw) * 60)
 
 

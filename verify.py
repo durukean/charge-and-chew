@@ -3017,13 +3017,24 @@ check(re.search(r"\$\{what \? what \+ ' has' : 'There is'\}", _es) and re.search
 # 50 kW unit read 1h 55m (~70 min is right). The app and planner.py (trip-page FAQ) share the model.
 import planner as _pl
 _cm = _html[_html.index("function chargeMin(s) {"):_html.index("function dwell(min)")]
-check(re.search(r"(?m)^\s*return Math\.round\(chargeHoursOf\(bat, cmax, kwFor\(s, s\.conn & c\[2\] \? c\[2\] : 0\)\) \* 60\);", _cm) is not None,
+check(re.search(r"(?m)^\s*const \[bat, cmax\] = c, kw = kwFor\(s, s\.conn & c\[2\] \? c\[2\] : 0\);", _cm) is not None
+      and re.search(r"(?m)^\s*return Math\.round\(chargeHoursOf\(bat, cmax, kw\) \* 60\);", _cm) is not None,
       "chargeMin() no longer goes through chargeHoursOf() (BUG-C06)")
 _tj = re.search(r"(?m)^const CHARGE_TAPER = ([\d.]+);", _html)
 check(_tj is not None and float(_tj.group(1)) == _pl.CHARGE_TAPER, "CHARGE_TAPER differs between index.html and planner.py (BUG-C06)")
 _my = lambda kw: round(_pl.charge_hours(75, 250, kw) * 60)
 check(60 <= _my(50) <= 75 and 50 <= _my(62) <= 62 and 24 <= _my(150) <= 32 and 20 <= _my(250) <= 26 and _my(350) == _my(0),
       f"charge model out of range for a Model Y: 50 kW {_my(50)}, 62 {_my(62)}, 150 {_my(150)}, 250 {_my(250)} min (BUG-C06)")
+# BUG-C21: 45 sites list no power (12 Superchargers). No estimate for them: the car's own peak made
+# them the fastest charge. The card still says whether the car fits, and that the power is not
+# listed. The count is watched: a jump means the fetch lost the connector power field.
+_kw0 = [x["id"] for x in D["sites"] if not x.get("kw") and x.get("lvl") != 2]
+check(len(_kw0) <= 60 and re.search(r"(?m)^\s*if \(!cmax \|\| !kw\) return null;$", _cm) is not None
+      and _pl.charge_min({"kw": 0, "conn": 2}, [75, 250, 2]) is None and _pl.charge_min({"kw": 150, "conn": 2}, [75, 250, 2]) == _my(150)
+      and re.search(r"(?m)^    if not cmax or not kw: return None", open(os.path.join(HERE, "planner.py")).read()) is not None
+      and _live("const carLine = cm != null || unrated") and "<span>${cm != null ? `~${cm} min 10–80%` : 'Power not listed'}</span>" in _html
+      and len(re.findall(r"(?m)^\s*const cm = chargeMin\(s\), cp = compat\(s\), unrated = cm == null && !!carInfo\(\) && s\.lvl !== 2 && !s\.kw;$", _html)) == 2,
+      f"stops with no power listed: an estimate from the car's peak is back, or the count grew to {len(_kw0)} (BUG-C21)")
 _cjs = _html[_html.index("function chargeHoursOf(bat, cmax, kw) {"):]
 _cjs = _cjs[:_cjs.index("\n}\n")]
 for _frag in ("k = kw ? 0.9 * kw : cmax", "if (k >= cmax) return e * Math.log(1 / r) / (cmax * (1 - r));",

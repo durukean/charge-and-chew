@@ -2130,9 +2130,11 @@ function compat(s) {
 function chargeMin(s) {
   const c = carInfo(); if (!c) return null;
   if (s.lvl === 2) return null;   // a 10-80% time is a fast-charger idea; Level 2 is miles per hour parked
-  const [bat, cmax] = c;
-  if (!cmax) return null;
-  return Math.round(chargeHoursOf(bat, cmax, kwFor(s, s.conn & c[2] ? c[2] : 0)) * 60);
+  const [bat, cmax] = c, kw = kwFor(s, s.conn & c[2] ? c[2] : 0);
+  /* No power listed (45 sites, 12 of them Superchargers, BUG-C21): no estimate. It used to take
+     the car's own peak, so these stops read as the fastest charge and led "Fastest for my car". */
+  if (!cmax || !kw) return null;
+  return Math.round(chargeHoursOf(bat, cmax, kw) * 60);
 }
 /* 10-80% is 70% of the pack. The car's own curve falls from its peak in a straight line to
    CHARGE_TAPER of it at 80% (which averages the ~0.55 of peak cars show on a charger faster than
@@ -2351,16 +2353,16 @@ function popupHtml(s) {
       <div class="pp-poi-s">${state || '<span class="ohn">Hours not listed</span>'}</div>
       <div class="pp-poi-l">${links}</div></div>`;
   }
-  const cm = chargeMin(s), cp = compat(s);
+  const cm = chargeMin(s), cp = compat(s), unrated = cm == null && !!carInfo() && s.lvl !== 2 && !s.kw;
   const teslaGate = cp === 'adapter' && isTesla(s) && !(s.conn & 1);
   const cpTxt = cp === 'native' ? '✓ fits your car'
     : teslaGate ? '⚠ adapter — and site must allow non-Tesla EVs'
     : cp === 'adapter' ? '⚠ needs adapter' : '✕ incompatible';
-  const carLine = cm != null
+  const carLine = cm != null || unrated
     ? (cp === null
         ? `<div class="pp-car"><span class="cc null">${cpTxt} — this stop has no connector your car can use</span></div>`
         : `<div class="pp-car"><span class="cc ${cp}">${cpTxt}</span>
-       <span>~${cm} min 10–80%</span></div>`)
+       <span>${cm != null ? `~${cm} min 10–80%` : 'Power not listed'}</span></div>`)
     : '';
   const kw = kwFor(s, F.plug);
   const badge = s.lvl === 2 ? '<s class="spd l2">Level 2</s>'
@@ -3357,10 +3359,10 @@ function renderList(vis) {
       `<span${shut.indexOf(k) >= 0 ? ` class="shut" title="${esc(closedWhy(k, localAt(stopWhen(s).ms, tzOf(s))))}"` : ''}><span class="cn">${bemo(k)} ${active.has(k) ? '<b>' + bname(label(k)) + '</b>' : bname(label(k))}</span> <i>${walkMin(walkTo(s, k, v))} min</i>${xhAll ? '' : xhMark(s, k)}</span>`).join('');
     const extra = ent.length > nChip ? `<span class="more">+${ent.length - nChip}</span>` : '';
     const dist = center ? `${(hav(center.lat, center.lon, s.lat, s.lon) / MI).toFixed(1)} mi` : '';
-    const cm = chargeMin(s), cp = compat(s);
+    const cm = chargeMin(s), cp = compat(s), unrated = cm == null && !!carInfo() && s.lvl !== 2 && !s.kw;
     /* A charge time next to "✕ incompatible" is a contradiction — if the car cannot plug
        in, there is no charge time. */
-    const carBadge = cm != null
+    const carBadge = cm != null || (unrated && cp === null)
       ? (cp === null
           ? `<span class="cbadge null">✕ no plug</span>`
           : `<span class="cbadge ${cp}" title="${cp === 'adapter' ? 'Needs an adapter. ' : ''}About ${cm} min to charge 10-80%"><svg class="ui-i" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> ~${chargeLabel(cm)}</span>`) : '';
