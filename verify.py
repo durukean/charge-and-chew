@@ -81,6 +81,16 @@ if os.path.exists(os.path.join(HERE, "index.html")):
           f"index.html loads data.js?v={_got.group(1) if _got else '?'} but the data hashes to {_want} "
           "— returning visitors would keep a stale cached dataset (run build.py)")
     check("goatcounter" in h, "analytics snippet is missing")
+    # Visits count only once a person touches the page (2026-12-10): the head script holds count.js
+    # back (no_onload) and the app's events wait in a queue until then. Every generated page too.
+    _head = h[:h.index("</head>")]
+    check(re.search(r"(?m)^window\.goatcounter = \{ no_onload: true \};$", _head) is not None
+          and re.search(r"(?m)^    if \(done \|\| !e \|\| e\.isTrusted === false\) return;$", _head) is not None
+          and re.search(r"(?m)^    if \(!window\.__ccHuman\) \{ evQueue\.push\(path\); return; \}$", h) is not None,
+          "analytics count scrapers again: the visit or app events no longer wait for a person (2026-12-10)")
+    _gp = open(os.path.join(HERE, "trip", "los-angeles-to-las-vegas", "index.html")).read()
+    check(_gp.count("window.goatcounter = { no_onload: true };") == 1 and _gp.index("no_onload") < _gp.index("gc.zgo.at/count.js"),
+          "guide pages count scrapers again: the person-only script is missing or after count.js (2026-12-10)")
     for token in ["#map", "sheetTitle", "filtBtn", "themeBtn"]:
         check(token in h, f"index.html lost '{token}'")
 

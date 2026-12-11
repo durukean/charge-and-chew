@@ -34,6 +34,7 @@ run "sw_test.mjs"        node sw_test.mjs
 # Offline for real: the server stopped (not emulated), guide pages never opened must reach the
 # app (BUG-C02, ~15 s).
 run "offline_check.mjs"   node tools/offline_check.mjs
+run "analytics_check.mjs" node tools/analytics_check.mjs
 run "publish.py"         python3 publish.py
 rm -rf _site
 echo "all suites passed"

@@ -1356,6 +1356,28 @@ if (document.documentElement.classList.contains('car')) {
   }
 }
 </script>
+<script>
+/* Count a visit only once a person touches the page (2026-12-10). Scrapers that load pages and
+   even run routes (~2,300 of 2,600 "visits" in the week of Dec 3, from desktop Chrome with no
+   referrer) never tap, click, type or wheel, so they no longer reach the stats. App events that
+   fire before that wait in a queue (track() in index.html) and go out with the visit. */
+window.goatcounter = { no_onload: true };
+(function () {
+  var evs = ['pointerdown', 'touchstart', 'keydown', 'wheel'], done = false;
+  function human(e) {
+    if (done || !e || e.isTrusted === false) return;
+    done = true; window.__ccHuman = true;
+    for (var i = 0; i < evs.length; i++) removeEventListener(evs[i], human, true);
+    var n = 0;
+    (function send() {
+      var g = window.goatcounter;
+      if (g && g.count) { g.count(); if (window.__ccFlush) window.__ccFlush(); }
+      else if (n++ < 60) setTimeout(send, 250);
+    })();
+  }
+  for (var i = 0; i < evs.length; i++) addEventListener(evs[i], human, { capture: true, passive: true });
+})();
+</script>
 </head>
 <body>
 <a class="skip" href="#placeIn">Skip to search</a>
@@ -2632,11 +2654,16 @@ function toggleFav(id) {
    nothing about what people actually do. Only feature names and chain names are sent — never
    a search term, coordinate, saved stop or car, which are the parts that could identify anyone. */
 const seenEvent = {};
+const evQueue = [];
+window.__ccFlush = () => { evQueue.splice(0).forEach(p => {
+  try { window.goatcounter.count({ path: 'e-' + p, title: 'event', event: true }); } catch (e) {} }); };
 function track(name, detail) {
   try {
     const path = detail ? `${name}/${String(detail).slice(0, 40)}` : name;
     if (seenEvent[path]) return;          // once per session: counts sessions, not clicks
     seenEvent[path] = 1;
+    // Not a person yet (no tap, click, key or wheel): hold it; the head script sends it with the visit.
+    if (!window.__ccHuman) { evQueue.push(path); return; }
     if (window.goatcounter && window.goatcounter.count) {
       window.goatcounter.count({ path: 'e-' + path, title: 'event', event: true });
     }

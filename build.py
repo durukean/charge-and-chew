@@ -295,6 +295,30 @@ HEAD_THEME = """<meta name="theme-color" content="#f6f3ee">
 <script>try{var t=localStorage.getItem('cc_theme'),h=new Date().getHours(),d=t==='dark'||(t!=='light'&&(h<7||h>=19));document.documentElement.dataset.theme=d?'dark':'light';document.querySelector('meta[name=theme-color]').content=d?'#121110':'#f6f3ee'}catch(e){}</script>"""
 
 
+# Same as the head script in index.html: a visit counts once a person touches the page.
+GC_HUMAN = """<script>
+/* Count a visit only once a person touches the page (2026-12-10). Scrapers that load pages and
+   even run routes (~2,300 of 2,600 "visits" in the week of Dec 3, from desktop Chrome with no
+   referrer) never tap, click, type or wheel, so they no longer reach the stats. App events that
+   fire before that wait in a queue (track() in index.html) and go out with the visit. */
+window.goatcounter = { no_onload: true };
+(function () {
+  var evs = ['pointerdown', 'touchstart', 'keydown', 'wheel'], done = false;
+  function human(e) {
+    if (done || !e || e.isTrusted === false) return;
+    done = true; window.__ccHuman = true;
+    for (var i = 0; i < evs.length; i++) removeEventListener(evs[i], human, true);
+    var n = 0;
+    (function send() {
+      var g = window.goatcounter;
+      if (g && g.count) { g.count(); if (window.__ccFlush) window.__ccFlush(); }
+      else if (n++ < 60) setTimeout(send, 250);
+    })();
+  }
+  for (var i = 0; i < evs.length; i++) addEventListener(evs[i], human, { capture: true, passive: true });
+})();
+</script>"""
+
 def page(path, title, desc, body, canonical, jsonld="", thin=False, og=None):
     robots = '<meta name="robots" content="noindex,follow">' if thin else ''
     # Per-chain social card when one has been rendered (see make_og.py); the generic card
@@ -333,6 +357,7 @@ def page(path, title, desc, body, canonical, jsonld="", thin=False, og=None):
 <p>Charger data: US DOE / NREL <a href="https://afdc.energy.gov/fuels/electricity-locations">AFDC</a> · Chain locations: <a href="https://www.openstreetmap.org">OpenStreetMap</a> · Updated {UPDATED}.
 Walk times are minimums from straight-line distance at ~3 mph; the real walk is usually longer. Not affiliated with Tesla, Inc. or any listed chain. "Supercharger" is a trademark of Tesla, Inc.</p></footer>
 </div>
+{GC_HUMAN}
 <script data-goatcounter="https://chargeandchew.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body></html>"""
     full = os.path.join(HERE, path)
