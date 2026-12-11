@@ -2047,6 +2047,15 @@ check(not _c20 and all(_bdm.is_code(n) for n in ("COM1-1", "L840", "HSM1", "CPWS
       and re.search(r'(?m)^        s\["name"\] = uncode\(s\["name"\], s\.get\("street"\), s\.get\("city"\), s\.get\("net"\)\)$', _bsrc)
       and re.search(r'(?m)^        n = _shorten\(n, net\)$', _bsrc),
       f"station names: a code, a length cut, a bracketed host or an upstream typo is back (BUG-C20): {_c20[:4]}")
+# BUG-C22 (2026-12-10): one ChargePoint site listed twice, its address spelled two ways ("1715 N Brown
+# Rd" / "1715 North Brown Road", 10 m apart), is one stop (stalls add up). The Bronx Bay Plaza
+# Superchargers stay two: 12 stalls at 75 kW NACS and 8 at 325 kW with CCS are two installations.
+_c22 = lambda n, lat: {"name": n, "net": "ChargePoint", "lat": lat, "lon": -84.07455}
+check(_bdm._same_site(_c22("1715 N Brown Rd", 33.99489), _c22("1715 North Brown Road", 33.99490))
+      and not _bdm._same_site(_c22("1715 N Brown Rd", 33.99489), _c22("1717 North Brown Road", 33.99490))
+      and not _bdm._same_site(_c22("1715 Brown Plaza", 33.99489), _c22("Kroger Market", 33.99490))
+      and 171737 not in _byid and 376650 in _byid and 149299 in _byid and 470870 in _byid,
+      "a site listed twice under two spellings of its address is two stops again, or Bay Plaza's two installations merged (BUG-C22)")
 # Guide pages (batch B): one theme-color the head script sets with the theme (UI-37); a footer
 # link row apart from the credits (UI-38); "I-95" kept whole and no "…." (UI-39); one action on
 # the guides home (UI-42). Checked on the generated pages, not only in build.py.

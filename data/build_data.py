@@ -461,12 +461,29 @@ def _prefix(a, b):
     return n
 
 
+_ADDR_WORD = {"north": "n", "south": "s", "east": "e", "west": "w", "road": "rd", "street": "st",
+              "avenue": "ave", "drive": "dr", "boulevard": "blvd", "highway": "hwy", "lane": "ln",
+              "court": "ct", "place": "pl", "parkway": "pkwy", "circle": "cir", "suite": "ste"}
+
+
+def _addr_key(name):
+    """A name that is a street address, spelled one way: "1715 North Brown Road" -> "1715 n brown rd".
+    None for a name that is not an address (it must start with a house number)."""
+    w = _re.findall(r"[a-z0-9]+", (name or "").lower())
+    if len(w) < 2 or not w[0].isdigit():
+        return None
+    return " ".join(_ADDR_WORD.get(x, x) for x in w)
+
+
 def _same_site(s, t):
     """Two listings of one site split by port or cabinet: "Dash In Dash In-1" ... "-4",
     "City_Of_Vernon 3805 Soto-1" ... "-10", "Ucsd Cp-Athena Dc1-1" ... "-5". Same network,
     within PORT_M, and the names share most of their length (at least 60% of the shorter)."""
     if s.get("net") != t.get("net") or hav(s["lat"], s["lon"], t["lat"], t["lon"]) > PORT_M:
         return False
+    a, b = _addr_key(s["name"]), _addr_key(t["name"])
+    if a and a == b:                       # "1715 N Brown Rd" / "1715 North Brown Road" (BUG-C22)
+        return True
     n = _prefix(s["name"], t["name"])
     return n >= max(5, 0.6 * min(len(s["name"]), len(t["name"])))
 
