@@ -582,3 +582,86 @@ The weekly "Refresh data" workflow failed four weeks running (Nov 16, 23, 30, De
 - **`6c215ca47c`**: with no area (no location, route or state), a chain chip, an "Any food/store" chip and the All-chains picker now list the nearest to the visitor's time zone, as a welcome tile does (`nowhere()` + `nearestTz()`). Before, they opened the national list by walk. `first_run_check` has 3 new cases. Its iOS grace case is now timed on the page's own clock: it had flaked twice under load. Guards were mutation-tested: 4 for verify, 5 for first_run. SW `cc-v58`.
 - The full suites were run on the new data: trip_plan_check 152/152, search_audit 277/277, breaks_check all pass.
 - Still open (known limit): a cell across a state line is filled only from the charger's own state's extract.
+
+# Audit, 2026-12-10: toward "perfect" (after everything through c04fc95d8e)
+
+Audits: `.director/bugs-2026-12-10.md` (23 bugs: 0 S1 · 7 S2 · 16 S3), `.director/ui-2026-12-10.md` (UI-56…UI-88: 3 P1 · 14 P2 · 16 P3), `.director/design-2026-12-10.md` (product, research, 20 items). Branch `director/perfect-2026-12-10`.
+
+## First impressions
+The road-trip planner is the best in its category: one tap gives a timed, readable plan that goes into the calendar, a group chat or an indexed trip page. What stands between this and "perfect" is mostly not polish:
+1. Plans don't know the driver's car. 47 of 300 trip-page stops are Tesla Superchargers with no CCS plug, and plan rows don't name the network.
+2. The store page: 1.0 stars from 1 rating, an October description, and one narrow rating moment.
+3. No reason to come back: no recent or saved drives.
+4. Positioning still says "chargers near restaurants".
+
+On the fix side, search has holes around states, short forms and dates. The stop card hides the food on small phones. Larger Text breaks the welcome and breaks cards.
+
+## Research summary
+PlugShare 8.0 (Nov 2026) made saved trips its headline. ABRP, Tesla nav and Google Maps with Gemini now show food near chargers. The charge-and-dine chain deals (e.g. Steak 'n Shake with Tesla) make "meal-timed plan" the differentiator, not "chargers near food". Sources are in the design audit, §2.
+
+## Scorecard (Nov 10 → now)
+Value 7 → 8 · Onboarding 6 → 8.5 · Core flows 6 → 8 · Visual 7.5 → 8.5 · Features 7 → 8 · Retention 3 → 5 · Trust 6 → 7.5 · A11y 6.5 → 8 · Store/ASO 4 → 4.5 · Growth 3 → 5.
+
+## Top 3 highest-leverage changes (all need approval)
+1. **Plans that fit the car.** Name the network on plan rows and trip tables. Ask "Driving a Tesla? Yes / Another EV" once. For other EVs, rank a no-CCS Supercharger behind open sites.
+2. **The store's first impression.** More rating moments (calendar added, plan sent, second-day Directions), a plan-first description and promo text, a holiday In-App Event, and the name/subtitle "EV Road Trips".
+3. **A reason to come back.** Recent and saved drives on the device; "Lunch nearby, likely open now" for located users at meal hours.
+
+## Backlog: fixes, built now without approval (in batch order)
+**Batch D (search and correctness):**
+- BUG-C01/C07: a state search uses the state view.
+- C03/C13: aliases lv, sd, kc; ZIP → ZIP is a trip.
+- C04: a leading filter word in a trip query is a filter.
+- C05/C18: dates in trip queries, and a day picker that reaches the dates it accepts.
+- C02: a dead page offline.
+- UI-56: the empty state prints raw HTML.
+- C06: charge-time model.
+- C08: a partial chain plus Enter.
+- C10: Send plan pins the leaving time.
+- C11/C12: "near me" refused; `?from=me` refused.
+- C16: share text from "Your location".
+- C17: out-of-range `?at=`.
+
+**Batch E (stop card, Larger Text, small UI):**
+- UI-58/59/60: food first, a denser chip row, the name stays.
+- UI-57/61/63: a Larger Text pass.
+- UI-62, UI-69, UI-70.
+- C09: removed saved stops.
+- C14: power sort by plug.
+- C23: focus after Escape.
+- UI-P3 polish (UI-73…88) where it is clearly a fix.
+
+**Batch F (data and copy):**
+- C19: city casing and address-as-city.
+- C20: code names.
+- C21: kw 0.
+- C22: duplicates, if confirmed.
+- The "open 24 hours" page copy (design #12).
+- Plain-language breaks subtitle (design #8).
+- `ios/AppStore.md` 1.1.2 live (design #20).
+- C15: break scoring keeps walk ahead of kW when the walk crosses a highway. A conservative fix.
+
+**Batch G (layout):**
+- UI-64: tablet layout.
+- UI-65/66: desktop sidebar chips; route-mode order.
+- UI-67/68: phone map density; national fit.
+- UI-72: guide trip table.
+
+## Needs approval (collected for the user)
+- **Design #1–3:** car-aware plans.
+- **#4:** more rating moments.
+- **#5/#13/#14:** listing text, screenshots and name (an App Store release).
+- **#6:** recent and saved drives.
+- **#7:** Send plan / calendar sticky footer.
+- **#9:** Lunch nearby.
+- **#10/#11:** home title, trip-page holiday block.
+- **#15:** Steak 'n Shake.
+- **#17:** Universal Links.
+- **#18:** widget.
+- **#19:** metro radius.
+- **UI-71:** the Tesla mark resembles Tesla's logo.
+- **iOS 1.1.3 build:** bundles the 12-08/12-10 web fixes.
+- **Owner-only tasks:** Bing Webmaster, submitting the In-App Event.
+
+## What not to change
+No state-of-charge routing. No live availability. Brand-style network marks only. Zero backend and free. The welcome, breaks and stop-card designs are adjusted, not redesigned.
