@@ -3918,6 +3918,7 @@ function locate(target, opts) {
     if (opts.stale && opts.stale()) return;   // they searched or picked something meanwhile
     const la = p.coords.latitude, lo = p.coords.longitude;
     lastMe = { lat: la, lon: lo };
+    if (NATIVE) try { localStorage.removeItem('cc_locoff'); } catch (e) {}   // allowed again in Settings
     if ($('hero').classList.contains('show')) syncHeroFrom();   // found while the welcome card is up
     if (target === 'route') {
       // ~110 m: plenty for a route start, and the field ends up in a shareable link (?from=),
@@ -3949,6 +3950,8 @@ function locate(target, opts) {
      answers almost instantly. Only if that fails do we try the expensive way. */
   function failed(err) {
     $('locBtn').classList.remove('busy');
+    // The app's own record that location is off: launches stop asking (see startFromLocation).
+    if (NATIVE && err.code === 1) try { localStorage.setItem('cc_locoff', '1'); } catch (e) {}
     fallback(err.code === 1
       ? 'Location blocked — search a city, or tap the map to pick an area'
       : 'Could not get your location — search a city, or tap the map to pick an area');
@@ -8654,6 +8657,11 @@ function startFromLocation(restored) {
     if (!restored && navGen === myNav && localStorage.getItem('cc_hero') !== '0') showHero();
   };
   if (!navigator.geolocation) return fail();
+  /* In the iOS app, location refused before: do not ask at launch. WebKit's permission state is
+     not CoreLocation's, so the page cannot see the refusal, and every launch's quiet ask raised
+     the native "Location is off -> Open Settings" alert (found in the 1.1.3 simulator pass,
+     2026-12-11). The Settings offer stays on the locate button, where it was asked for. */
+  if (NATIVE && localStorage.getItem('cc_locoff') === '1') return fail();
   // An unanswered prompt must not hold the welcome card back forever.
   setTimeout(fail, 9000);
   const go = () => locate('center', { quiet: true, onFail: fail,
@@ -8692,7 +8700,7 @@ if (matchMedia('(display-mode: standalone)').matches || q.get('src') === 'pwa') 
 if (!navigator.onLine) track('offline-use');
 
 /* The shell this page belongs to: sw.js's VERSION (verify.py keeps the two equal). */
-const SW_VER = 'cc-v62';
+const SW_VER = 'cc-v63';
 if ('serviceWorker' in navigator && q.get('nosw') !== '1' && !NATIVE) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').then(reg => {

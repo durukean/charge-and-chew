@@ -87,6 +87,17 @@ const CASES = [
     [2200, HERO, v => v.hero ? '' : 'no card 2.2 s into a first run with the location sheet up (WebKit said granted)']]],
   ['iOS app, already allowed', { geo: GEO('prompt', { ok: 1, la: 34.0195, lo: -118.4912 }), native: true }, [
     [2500, HERO, v => !v.hero && /stops/.test(v.title) ? '' : `allowed in the app: ${JSON.stringify(v)}`]]],
+  // The iOS app, Don't Allow: the page remembers it, and the next launch does not ask again (the
+  // quiet ask at launch raised the native "Location is off -> Open Settings" alert every time).
+  ["iOS app, Don't Allow is remembered", { geo: GEO('prompt'), native: true }, [
+    [600, `(window.__geo.deny(), 1)`, () => ''],
+    [600, `localStorage.getItem('cc_locoff')`, v => v === '1' ? '' : `after Don't Allow, cc_locoff is ${v}`]]],
+  ["iOS app, launch after Don't Allow: no ask", { geo: GEO('prompt'), native: true, seed: `localStorage.setItem('cc_locoff', '1');` }, [
+    [1800, HERO, v => v.asked === 0 && v.hero ? '' : `asked ${v.asked} times at launch (want 0, the card shown): ${JSON.stringify(v)}`]]],
+  // Allowed again (in Settings), then the locate button: the record is cleared.
+  ['iOS app, allowed again clears it', { geo: GEO('prompt', { ok: 1, la: 34.0195, lo: -118.4912 }), native: true, seed: `localStorage.setItem('cc_locoff', '1');` }, [
+    [900, `(document.getElementById('heroSkip').click(), document.getElementById('locBtn').click(), 1)`, () => ''],
+    [900, `localStorage.getItem('cc_locoff')`, v => v === null ? '' : `after a position, cc_locoff is ${v}`]]],
   // A chain tile with no location: nearest the visitor's time zone (Los Angeles), not a
   // national list by walk that opened in Carbondale, IL.
   ['no location: IHOP tile', { geo: GEO('denied') }, [
