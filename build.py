@@ -415,7 +415,7 @@ def stats_para(key, st_name, sx):
     if sx["walk1"]:
         bits.append(f"<b>{sx['walk1']}</b> are close enough that the {bn(key)} is a two-minute walk or less")
     if sx["h24"]:
-        bits.append(f"<b>{sx['h24']}</b> are listed as open 24 hours")
+        bits.append(f"<b>{sx['h24']}</b> of the chargers are listed as open 24 hours")
     lead = f"Of the {sx['n']} fast chargers with {art(key)} {bn(key)} nearby {where}: " + "; ".join(bits) + "."
     fast = sx["fastest"]
     extra = (f" The fastest is <b>{esc(fast['name'])}</b> in {esc(fast['city'])} at "
@@ -825,7 +825,7 @@ if os.path.exists(HW_PATH):
 order along the route, {" → ".join(states[:12])}{" and more" if len(states) > 12 else ""}.</p>
 <a class="cta" href="../../?hwy={disp}">Open {disp} in the map →</a>
 <p class="stats">Typical power along this corridor is <b>{med} kW</b>, with <b>{big}</b> stops at
-150 kW or more and <b>{h24}</b> listed as open 24 hours. Chargers under {INTERSTATE_MIN_KW} kW are
+150 kW or more and <b>{h24}</b> chargers listed as open 24 hours. Chargers under {INTERSTATE_MIN_KW} kW are
 left out — on an interstate run they cost more time than they save.<!--rfi--></p>
 <h2>Stops with food or shopping within a walk</h2>
 {"".join(cards)}
@@ -1615,7 +1615,7 @@ for c in CITIES:
                                                      f'href="{app}&amp;stop={s["id"]}"'))
     netline = ", ".join(f"{esc(n)} ({c_})" for n, c_ in nets)
     stats = (f'<p class="stats">Typical power here is <b>{med} kW</b>, and <b>{big}</b> of the {len(sites_):,} '
-             f"charge at 150 kW or more. <b>{len(h24)}</b> of the stops with food are listed as open 24 hours. "
+             f"charge at 150 kW or more. <b>{len(h24)}</b> of the chargers with food nearby are listed as open 24 hours (the restaurants keep their own hours). "
              f"Most are on {netline}.</p>")
     # Questions, answered from this city's data. The same strings make the visible answers and
     # the FAQPage markup, so the two cannot disagree.
@@ -1636,12 +1636,12 @@ for c in CITIES:
     if h24:
         s1 = max(h24, key=lambda s: (s.get("kw") or 0, s.get("stalls") or 0, -s["id"]))
         qa.append((f"Are there 24-hour fast chargers with food near {esc(N)}?",
-                   f"{len(h24)} of the stops with somewhere to eat nearby are listed as open 24 hours, the fastest "
+                   f"{len(h24)} of the chargers with somewhere to eat nearby are listed as open 24 hours, the fastest "
                    f"being {esc(s1['name'])} in {esc(s1['city'])} at {s1.get('kw') or 0} kW. The restaurants keep "
                    f"their own hours."))
     else:
         qa.append((f"Are there 24-hour fast chargers with food near {esc(N)}?",
-                   "None of the stops with somewhere to eat nearby is listed as open 24 hours. Check the network's "
+                   "None of the chargers with somewhere to eat nearby is listed as open 24 hours. Check the network's "
                    "app for hours before a late stop."))
     if nets:
         qa.append((f"Which charging networks are around {esc(N)}?",

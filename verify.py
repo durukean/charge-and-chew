@@ -2070,6 +2070,15 @@ check(re.search(r"(?m)^\s*const slow = \(s\.kw \|\| 0\) < 100 \? 1 : 0, off = d 
       and re.search(r"(?m)^\s*sc = \[off, shut, slow, far, -min\(kw, 350\),$", _pk)
       and os.path.exists(_an) and (lambda t: "stop=367755" in t and "stop=473664" not in t)(open(_an).read().split('<table class="trip plan">')[1].split("</table>")[0]),
       "breaks: kW beats a short walk again, or an across-highway walk is not counted outside the window (BUG-C15)")
+# Design #12 (2026-12-10): "60 of the stops with food are listed as open 24 hours" read as if the
+# food were open all night. It is the chargers, on city, chain and interstate pages and their FAQ.
+_g12 = {k: open(os.path.join(HERE, *k.split("/"))).read() for k in ("in/denver-co/index.html", "along/i-95/index.html", "near/ihop/index.html")}
+check(all("of the stops with" not in v and "stops with somewhere to eat nearby" not in v for v in _g12.values())
+      and "of the chargers with food nearby are listed as open 24 hours (the restaurants keep their own hours)" in _g12["in/denver-co/index.html"]
+      and "of the chargers with somewhere to eat nearby are listed as open 24 hours" in _g12["in/denver-co/index.html"]
+      and "chargers listed as open 24 hours" in _g12["along/i-95/index.html"]
+      and "of the chargers are listed as open 24 hours" in _g12["near/ihop/index.html"],
+      "guide pages say the stops with food are open 24 hours again; it is the chargers (design #12)")
 # Guide pages (batch B): one theme-color the head script sets with the theme (UI-37); a footer
 # link row apart from the credits (UI-38); "I-95" kept whole and no "…." (UI-39); one action on
 # the guides home (UI-42). Checked on the generated pages, not only in build.py.
