@@ -21,6 +21,9 @@ run "trip_plan_check --quick" node tools/trip_plan_check.mjs --quick
 # The route corridor (app and planner.py) against brute force, northern and southern drives
 # at 5/10/25 mi, offline (~5 s).
 run "corridor_check.mjs"  node tools/corridor_check.mjs
+# Typed searches and opened links end to end, offline: a state view, the toasts, the address bar,
+# the share text (batch D, ~2 min).
+run "search_flow_check.mjs" node tools/search_flow_check.mjs
 # The first minute, offline: the welcome card while the location prompt is up, a chain tile
 # with no location, the night leaving row on a phone (~25 s).
 run "first_run_check.mjs" node tools/first_run_check.mjs

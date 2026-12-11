@@ -454,6 +454,52 @@ CASES = [
     ("seattle to friday harbor",          dict(trip="Seattle|Friday Harbor", when=None)),
     ("la to vegas",                       dict(when=None)),
     ("thanksgiving",                      dict(trip=None)),
+    # ── Batch D (2026-12-10). Short forms: "la to lv" drove to Leavenworth County, Kansas and
+    #    "la to sd" to South Dakota; "lv"/"kc" alone dead-ended; ZIP to ZIP was no drive (C03/C13).
+    ("la to lv",                          dict(trip="Los Angeles, CA|Las Vegas, NV")),
+    ("phx to lv",                         dict(trip="Phoenix, AZ|Las Vegas, NV")),
+    ("la to sd",                          dict(trip="Los Angeles, CA|San Diego, CA")),
+    ("sd to la",                          dict(trip="San Diego, CA|Los Angeles, CA")),
+    ("la to sd ice cream",                dict(trip="Los Angeles, CA|San Diego, CA", filter="ice cream")),
+    ("lv",                                dict(place="Las Vegas, NV", trip=None)),
+    ("kc",                                dict(place="Kansas City, MO")),
+    ("starbucks in kc",                   dict(place="Kansas City, MO", chains=["Starbucks"])),
+    ("abq",                               dict(place="Albuquerque, NM")),
+    ("jax",                               dict(place="Jacksonville, FL")),
+    # ...but "sd" outside a drive is still the state (the state view).
+    ("sd",                                dict(place="south dakota", trip=None)),
+    ("chargers in sd",                    dict(place="south dakota")),
+    ("90210 to 89109",                    dict(trip="90210|89109")),
+    ("la to 89109",                       dict(trip="Los Angeles, CA|89109")),
+    ("costco 92602",                      dict(trip=None, place="92602")),
+    # A filter in front of a drive is a filter, not its start ("Couldn't find Tesla Only,
+    # Louisiana", C04). The probe reads net/kw/plug from the trip's filter as the app does.
+    ("tesla only la to vegas",            dict(trip="Los Angeles, CA|Las Vegas, NV", filter="tesla", net="tesla")),
+    ("150kw la to vegas",                 dict(trip="Los Angeles, CA|Las Vegas, NV", kw=150)),
+    ("ccs la to vegas",                   dict(trip="Los Angeles, CA|Las Vegas, NV", plug=1)),
+    ("free la to vegas tomorrow",         dict(trip="Los Angeles, CA|Las Vegas, NV", free=True, when="tomorrow@")),
+    ("evgo only from la to vegas",        dict(trip="Los Angeles, CA|Las Vegas, NV", filter="evgo")),
+    ("tesla la to vegas with starbucks",  dict(trip="Los Angeles, CA|Las Vegas, NV", chains=["Starbucks"])),
+    # ...and a town whose name starts like one stays whole.
+    ("fast chargers from la to vegas",    dict(trip="Los Angeles, CA|Las Vegas, NV", filter="")),
+    # Dates and holidays in a drive are its leaving day; they were dropped without a word (C05).
+    ("la to vegas on dec 24",             dict(trip="Los Angeles, CA|Las Vegas, NV", when="md12-24@", filter="")),
+    ("la to vegas 12/24",                 dict(trip="Los Angeles, CA|Las Vegas, NV", when="md12-24@")),
+    ("la to vegas 12/24/2026 at 7am",     dict(trip="Los Angeles, CA|Las Vegas, NV", when="md12-24@420")),
+    ("la to vegas december 24th",         dict(trip="Los Angeles, CA|Las Vegas, NV", when="md12-24@")),
+    ("la to vegas the 2nd of january",    dict(trip="Los Angeles, CA|Las Vegas, NV", when="md01-02@")),
+    ("la to vegas for christmas",         dict(trip="Los Angeles, CA|Las Vegas, NV", when="md12-25@", filter="")),
+    ("christmas eve la to sf",            dict(trip="Los Angeles, CA|San Francisco, CA", when="md12-24@")),
+    ("christmas drive la to sf",          dict(trip="Los Angeles, CA|San Francisco, CA", when="md12-25@")),
+    ("new years eve la to vegas",         dict(trip="Los Angeles, CA|Las Vegas, NV", when="md12-31@")),
+    ("la to sf for new years",            dict(trip="Los Angeles, CA|San Francisco, CA", when="md01-01@")),
+    ("la to vegas 4th of july",           dict(trip="Los Angeles, CA|Las Vegas, NV", when="md07-04@")),
+    ("memorial day la to vegas",          dict(trip="Los Angeles, CA|Las Vegas, NV", when="mem@")),
+    ("labor day weekend la to sf",        dict(trip="Los Angeles, CA|San Francisco, CA", when="lab@")),
+    ("la to vegas for the holidays",      dict(trip="Los Angeles, CA|Las Vegas, NV", when=None)),
+    # ...and places named like one stay places.
+    ("orlando to christmas fl",           dict(trip="Orlando|Christmas, FL", when=None)),
+    ("la to vegas 13/40",                 dict(when=None)),
 ]
 
 
@@ -490,7 +536,7 @@ window.__ready = function () {{
        probe has to do the same or it tests a code path nobody runs. */
     var pq = (tp && tp.filter) ? P(tp.filter) : p;
     var poi = window.__detectPoiIntent((tp && tp.filter) ? tp.filter : qs[i]);
-    r.push({{q: qs[i], here: !!p.here, chains: pq.chains, net: p.net, place: p.place, free: !!p.free, plug: pq.plug || p.plug || 0, l2: !!(pq.l2 || p.l2), kw: pq.kw || p.kw || 0, hwy: p.hwy || null, road: p.road || null,
+    r.push({{q: qs[i], here: !!p.here, chains: pq.chains, net: p.net, place: p.place, free: !!(pq.free || p.free), plug: pq.plug || p.plug || 0, l2: !!(pq.l2 || p.l2), kw: pq.kw || p.kw || 0, hwy: p.hwy || null, road: p.road || null,
               anyCat: pq.anyCat == null ? null : pq.anyCat,
               trip: tp ? tp.from + '|' + tp.to : null,
               filter: tp ? tp.filter : null,

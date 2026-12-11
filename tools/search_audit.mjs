@@ -218,6 +218,11 @@ const CASES = [
   C('LA', 'fresh', 'buc-ees in tx', { st: 'TX', chain: "Buc-ee's" }, '@probe'),
   C('LA', 'fresh', 'starbucks in wa', { st: 'WA', chain: 'Starbucks' }, '@probe'),
   C('LA', 'fresh', 'in n out in az', { st: 'AZ', chain: 'In-N-Out' }, '@probe'),
+  // A state is the state view, not a circle on its middle (BUG-C01/C07, 2026-12-10).
+  C('LA', 'fresh', 'texas', { st: 'TX', state: 'TX' }, '@state'),
+  C('LA', 'fresh', 'in n out in nevada', { st: 'NV', state: 'NV', chain: 'In-N-Out' }, '@state'),
+  C('LA', 'fresh', 'free chargers in oregon', { st: 'OR', state: 'OR' }, '@state'),
+  C('LA', 'fresh', 'waffle house georgia', { st: 'GA', state: 'GA', chain: 'Waffle House' }, '@state'),
   C('LA', 'fresh', 'us 101', { toast: "can't follow US-101" }, '@probe'),
   C('LA', 'fresh', 'pch', { toast: "can't follow the Pacific Coast Highway" }, '@probe'),
   C('LA', 'fresh', '123 main st boise', { st: 'ID' }, '@probe'),
@@ -333,7 +338,7 @@ const QUICK_SET = new Set([
   'denied|restoredNY|in n out', 'denied|fresh|starbucks', 'LA|fresh|chargers near me',
   'LA-late|restoredNY|in n out', 'LA-late|restoredNY|starbucks',
   'LA|fresh|ihop in austin', 'DAL|fresh|pasadena', 'LA|fresh|pasadena', 'NYC|fresh|portland', 'SEA|fresh|portland',
-  'LA|fresh|springfield il', 'LA|fresh|us 101', 'LA|fresh|pch', 'LA|fresh|starbucks reserve', 'LA|fresh|mcd', 'LA|fresh|tractor supply co', 'LA|fresh|low battery', 'LA|fresh|outlet', 'LA|fresh|plaza', 'NYC|fresh|bay area', 'LA|fresh|downtown la', 'LA|fresh|buc-ees', 'LA|fresh|starbucks in austin', 'LA|fresh|springfield missouri', 'LA|fresh|columbus ohio', 'LA|fresh|chargers in austin',
+  'LA|fresh|springfield il', 'LA|fresh|texas', 'LA|fresh|in n out in nevada', 'LA|fresh|waffle house georgia', 'LA|fresh|us 101', 'LA|fresh|pch', 'LA|fresh|starbucks reserve', 'LA|fresh|mcd', 'LA|fresh|tractor supply co', 'LA|fresh|low battery', 'LA|fresh|outlet', 'LA|fresh|plaza', 'NYC|fresh|bay area', 'LA|fresh|downtown la', 'LA|fresh|buc-ees', 'LA|fresh|starbucks in austin', 'LA|fresh|springfield missouri', 'LA|fresh|columbus ohio', 'LA|fresh|chargers in austin',
 ]);
 const BLOCK = ['*nominatim.openstreetmap.org*', '*overpass*', '*router.project-osrm.org*', '*arcgisonline.com*',
   '*basemaps.cartocdn.com*', '*goatcounter*', '*gc.zgo.at*', '*fonts.g*'];
@@ -485,6 +490,7 @@ async function main() {
         const most = sts.filter(s => s === x.st).length >= Math.min(3, sts.length);
         if (!inLabel && !(most && sts.length)) why.push(`wanted ${x.st}, got "${lab}" / results ${sts.join(',')}`);
       }
+      if (x.state && res.state !== x.state) why.push(`wanted the ${x.state} state view, got ${res.state}`);
       if (x.route && !res.route) why.push('no route drawn');
       if (x.hwy && res.hwy !== x.hwy) why.push(`wanted ${x.hwy}, got ${res.hwy}`);
       if (x.chain && !res.chains.includes(x.chain)) why.push(`chain ${x.chain} not set (${res.chains})`);

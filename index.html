@@ -3544,6 +3544,9 @@ function setCenter(lat, lon, label, kind) {
      lookup for Austin finished after a search for Denver and relabelled Denver with it. */
   navGen++; livePoiGen++;
   center = { lat, lon, label, kind };
+  /* A place searched after a state (or a /near/<chain>/<state>/ landing) is that place: the
+     state scope stayed on, so "denver" after Texas listed Texas's 865 stops under "Denver, CO". */
+  stateScope = null; $('centerCard').classList.remove('statewide');
   // live POI results were fetched for the old area; they mean nothing here
   if (typeof clearLivePoi === 'function') clearLivePoi();
   route = null; clearRoute();
@@ -3587,6 +3590,36 @@ function clearCenter() {
   $('centerCard').classList.remove('show', 'statewide');
   sortBy = 'walk'; $('sortLbl').textContent = SORT_LABEL.walk;
   render(); syncUrl();
+}
+/* A whole state: every stop in it, framed. "texas" and "in n out in nevada" dropped a 25-mile
+   circle on the state's middle (1 stop in Goldthwaite, TX; 0 In-N-Out), and with no place lookup
+   "georgia" found Georgia, Vermont (BUG-C01/C07). The /near/<chain>/<state>/ landings' view. */
+function showState(st) {
+  const inState = SITES.filter(s => s.st === st);
+  if (!inState.length) return false;
+  navGen++; livePoiGen++;
+  clearLivePoi();
+  center = null; route = null; clearRoute();
+  if (centerLayer) { map.removeLayer(centerLayer); centerLayer = null; }
+  if (radiusLayer) { map.removeLayer(radiusLayer); radiusLayer = null; }
+  stateScope = st;
+  $('centerCard').classList.add('show', 'statewide');
+  $('ccIcon').innerHTML = AREA_ICON.state;
+  $('ccLabel').textContent = STATE_NAME[st] || st;
+  sortBy = 'walk'; $('sortLbl').textContent = SORT_LABEL.walk;
+  render(); setSheet('mid'); syncUrl();
+  // What was asked for, when the state has any of it ("buc-ees in texas"); else the whole state.
+  settleFit(() => { const hit = inState.filter(passesChain); return L.latLngBounds((hit.length > 1 ? hit : inState).map(s => [s.lat, s.lon])); }, [24, 24], 11);
+  return true;
+}
+/* The state a searched place names, if it is one: "texas", "south dakota", "washington state",
+   "new york state". "new york" and "washington" alone stay the cities (and "dc" is a city). */
+function stateAsked(place) {
+  const k = normalise(place);
+  if (k === 'new york' || k === 'washington' || k === 'district of columbia') return null;
+  const m = k.match(/^(.+?)(?: state)?$/);
+  const st = ST[m[1]];
+  return st && st !== 'DC' ? st : null;
 }
 /* The x on the area card widens the scope to the whole country; leaving the map parked
    on the old area showed an empty patch of desert under a list that now starts in
@@ -4302,9 +4335,16 @@ const CITY_ALIAS = {
   stl: 'St. Louis, MO', pdx: 'Portland, OR', phx: 'Phoenix, AZ', vega: 'Las Vegas, NV',
   // California coast shorthand. Neither collides with a state code, unlike "sd" or "sc".
   sb: 'Santa Barbara, CA', slo: 'San Luis Obispo, CA',
+  /* "la to lv" drove 1,603 miles to Leavenworth County, Kansas; "lv" and "kc" alone said "Try a
+     city" (BUG-C03/C13). None of these is a state code or a word. */
+  lv: 'Las Vegas, NV', kc: 'Kansas City, MO', abq: 'Albuquerque, NM', jax: 'Jacksonville, FL',
   /* "on my way to tahoe" routed 764 miles to Idaho County, ID: a bare "Tahoe" is ambiguous to
      the geocoder, never to a driver. South Lake Tahoe is where the chargers and the food are. */
   tahoe: 'South Lake Tahoe, CA', 'lake tahoe': 'South Lake Tahoe, CA' };
+/* Short forms that are a city only as one end of a drive: "sd" is South Dakota in "chargers in
+   sd" (a state code), but "la to sd" is San Diego -- nobody drives to a state's middle; it went
+   1,505 miles to South Dakota (BUG-C03). */
+const TRIP_ALIAS = { sd: 'San Diego, CA' };
 const TRIP_REJECT = new Set([...NON_PLACE,
   'take', 'taking', 'drive', 'driving', 'drove', 'head', 'heading', 'headed', 'travel',
   'traveling', 'travelling', 'road', 'way', 'ride', 'riding', 'flying', 'walk']);
@@ -4319,6 +4359,9 @@ function tripSide(raw) {
      being a trip at all: it searched around NYC instead. */
   const whole = raw.replace(/\s+/g, ' ').trim();
   if (CITY_ALIAS[whole]) return CITY_ALIAS[whole];
+  if (TRIP_ALIAS[whole]) return TRIP_ALIAS[whole];
+  // A ZIP is a place: "90210 to 89109" was not a drive at all (BUG-C13).
+  if (/^\d{5}$/.test(whole)) return whole;
   /* "portland or to seattle" was not a trip at all ("or" is a reject word) and "portland me
      to boston" silently started in Oregon ("me" is noise). A trailing state code belongs
      to the place: resolve the rest on its own and put the code back. */
@@ -4419,6 +4462,14 @@ const WHEN_TIME = / (?:at |around |about |by )?(\d{1,2})(?: (\d{2}))? ?(am|pm|a 
 const WHEN_LEAVE = / (?:leaving|leave|departing|depart|starting|start)(?: at| around| about)? (\d{1,2})(?: (\d{2}))?(?= )/;
 const WHEN_TG = / (?:(?:for|over|on) )?(?:the )?(?:(day|sunday|monday|tuesday|wednesday|thursday|friday|saturday) (before|after) )?thanksgivings?(?: day| weekend| break| holiday)?(?= )/;
 const WHEN_DAY = / (?:(leaving|leave|departing|depart|on|this|next|coming) )?(?:(?:on|this|next|coming) )?(today|tonight|tomorrow|tmrw|tomorow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?: (morning|afternoon|evening|night))?(?= (.*)$)/;
+/* A date ("on dec 24", "december 24th", "the 24th of december", "12/24" -- made "dec 24" before
+   the text is normalised) and the holidays people drive for (BUG-C05). Day 'mdMM-DD' is the next
+   such date; 'mem' and 'lab' are Memorial Day and Labor Day. */
+const WHEN_MON = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const WHEN_MD = new RegExp(` (?:(?:on|for|leaving|leave|departing|depart|this|next|coming) )?(?:the )?(?:(\\d{1,2})(?:st|nd|rd|th)? (?:of )?${WHEN_MON}|${WHEN_MON} (?:the )?(\\d{1,2})(?:st|nd|rd|th)?)(?: 20\\d\\d)?(?= )`);
+const WHEN_HOL = / (?:(for|over|on|leaving|leave|departing|this|next) )?(?:the )?(christmas eve|xmas eve|christmas day|christmas|xmas|new years eve|new years day|new years|independence day|memorial day|labor day)(?: weekend| break| holidays?)?(?= )/;
+const HOL_DAY = { 'christmas eve': 'md12-24', 'xmas eve': 'md12-24', 'christmas day': 'md12-25', christmas: 'md12-25', xmas: 'md12-25',
+  'new years eve': 'md12-31', 'new years day': 'md01-01', 'new years': 'md01-01', 'independence day': 'md07-04', 'memorial day': 'mem', 'labor day': 'lab' };
 function tripWhen(t) {
   let day = null, min = null, s = ' ' + t + ' ';
   const hm = (h, m, ap) => {
@@ -4442,6 +4493,22 @@ function tripWhen(t) {
     }
     return ' ';
   });
+  if (!day) s = s.replace(WHEN_MD, (all, d1, m1, m2, d2) => {
+    const m = ['ja', 'fe', 'mr', 'ap', 'my', 'jn', 'jl', 'au', 'se', 'oc', 'no', 'de']
+      .indexOf((m1 || m2).replace(/^mar/, 'mr').replace(/^may/, 'my').replace(/^jun/, 'jn').replace(/^jul/, 'jl').slice(0, 2)) + 1;
+    const d = +(d1 || d2);
+    if (!m || d < 1 || d > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]) return all;
+    day = 'md' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    return ' ';
+  });
+  /* A holiday is the day when it reads as one: after "for"/"on"/"leaving", or at either end of the
+     drive. "orlando to christmas fl" is the town of Christmas, Florida. */
+  if (!day) s = s.replace(WHEN_HOL, (all, lead, h) => {
+    const i = s.indexOf(all), after = s.slice(i + all.length).trim();
+    if (!lead && i > 0 && after && !/^(?:drive|trip|road ?trip|travel)\b/.test(after)) return all;
+    day = HOL_DAY[h];
+    return ' ';
+  });
   if (!day) s = s.replace(WHEN_DAY, (all, lead, d, part, rest) => {
     const r = rest.trim();
     // A weekday is a day only where it reads as one: after "on"/"leaving", at the end, before a
@@ -4462,8 +4529,26 @@ function tripWhen(t) {
   return { t: s.replace(/\s+/g, ' ').trim(), when: day || min != null ? { day, min } : null };
 }
 function parseTrip(raw) {
+  // "12/24" (and "12/24/26"): normalise() would make it "12 24", so name the month first.
+  raw = String(raw).replace(/(^|\s)(\d{1,2})\/(\d{1,2})(?:\/\d{2}(?:\d{2})?)?(?=\s|$)/g, (all, sp, m, d) =>
+    +m >= 1 && +m <= 12 ? `${sp}${MON[+m - 1].toLowerCase()} ${+d}` : all);
   const t = normalise(String(raw).replace(/\s*(?:->|—>|–>|→|>)\s*/g, ' to ')
                                  .replace(/\s+[-–—]\s+/g, ' to '));
+  /* A filter in FRONT of the drive: "tesla only la to vegas", "150kw la to vegas". The words
+     became the start ("Couldn't find Tesla Only, Louisiana", BUG-C04). Up to four leading words
+     that are only filters (a network, a plug, a speed, "free") come off and join the trip's
+     filter, which is read like any filter after the places. */
+  const lw = t.split(' ');
+  for (let n = Math.min(4, lw.length - 3); n >= 1; n--) {
+    const head = lw.slice(0, n).join(' ').replace(/(^|\s)(only|just|from)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+    const q = head ? parseQuery(head) : null;
+    if (!q || q.place || q.chains.length || q.anyCat || q.here || !(q.net || q.kw || q.plug || q.free || q.l2)) continue;
+    const r = tripAt(lw.slice(n).join(' '));
+    if (r) { r.filter = (head + ' ' + (r.filter || '')).trim(); return r; }
+  }
+  return tripAt(t);
+}
+function tripAt(t) {
   const w = tripWhen(t);
   if (w.t !== t) {
     const r = tripOf(w.t);
@@ -4520,14 +4605,39 @@ window.__parseTrip = parseTrip;   // exposed for the search test suite
 /* A drive typed with its day and time (tripWhen) plans that leaving day and time, as if picked on
    the breaks card. A weekday is the next one (today, if it is today); Thanksgiving and the days
    around it only while they are within the day picker's reach. */
+/* The next such date from today (day number), for 'mdMM-DD', 'mem' and 'lab'. */
+function whenDate(day, t) {
+  const y0 = new Date(t * 864e5).getUTCFullYear();
+  for (let y = y0; y <= y0 + 1; y++) {
+    let dn;
+    if (day === 'mem') { dn = Date.UTC(y, 4, 31) / 864e5; while (new Date(dn * 864e5).getUTCDay() !== 1) dn--; }
+    else if (day === 'lab') { dn = Date.UTC(y, 8, 1) / 864e5; while (new Date(dn * 864e5).getUTCDay() !== 1) dn++; }
+    else dn = Date.UTC(y, +day.slice(2, 4) - 1, +day.slice(5, 7)) / 864e5;
+    if (dn >= t) return dn;
+  }
+  return null;
+}
+/* Returns what to tell them when the day asked for is past the planner's reach (more than DAY_MAX
+   days ahead): it used to be dropped without a word and the plan was for now (BUG-C05). */
 function applyWhen(w) {
   const t = todayDn(null);
-  let ahead = null;
+  let ahead = null, far = null;
   const tg = /^tg([+-]\d+)?$/.exec(w.day || '');
   if (w.day === 'today') ahead = 0;
   else if (w.day === 'tomorrow') ahead = 1;
   else if (/^wd\d$/.test(w.day || '')) ahead = (+w.day[2] - new Date(t * 864e5).getUTCDay() + 7) % 7;
-  else if (tg) for (let i = 0; i <= DAY_MAX; i++) if (isThanksgiving(t + i)) { const n = i + +(tg[1] || 0); if (n >= 0 && n <= DAY_MAX) ahead = n; break; }
+  else if (tg) {
+    for (let i = 0; i <= DAY_MAX; i++) if (isThanksgiving(t + i)) { const n = i + +(tg[1] || 0); if (n >= 0 && n <= DAY_MAX) ahead = n; break; }
+    if (ahead === null) far = 'Thanksgiving';
+  } else if (/^(md\d\d-\d\d|mem|lab)$/.test(w.day || '')) {
+    const dn = whenDate(w.day, t);
+    if (dn !== null && dn - t <= DAY_MAX) ahead = dn - t;
+    else if (dn !== null) far = dayLabel(dn).replace(/^\w+, /, '');
+  }
+  if (far) {
+    leaveDay = null; leavePick = w.min != null ? w.min : 'now';
+    return `${far} is more than ${DAY_MAX} days away, and plans go ${DAY_MAX} days ahead: this one leaves today`;
+  }
   if (ahead) { leaveDay = isoOfDn(t + ahead); leavePick = w.min != null ? w.min : MORNING; }
   else {
     leaveDay = null;
@@ -4540,7 +4650,7 @@ window.__geocode = q => geocode(q);   // exposed for tools/search_audit.mjs
 window.__ccState = () => {
   const v = visibleSites(), mc = map.getCenter();
   return { center: center && { lat: center.lat, lon: center.lon, label: center.label, kind: center.kind },
-    route: !!route, hwy: route && route.hwy || null, chains: [...active], anyCat,
+    route: !!route, hwy: route && route.hwy || null, chains: [...active], anyCat, state: stateScope, leaveDay, leavePick,
     busy: !!document.querySelector('.busy'), ready: SITES.length > 1000,
     title: $('sheetTitle').textContent.replace(/\s+/g, ' ').trim(), toast: $('toast').textContent, url: location.search,
     n: v.length, first: v.slice(0, 5).map(s => ({ name: s.name, st: s.st, lat: s.lat, lon: s.lon })),
@@ -4854,7 +4964,12 @@ $('placeIn').addEventListener('keydown', async e => {
     $('overlayTop').classList.add('routing');
     $('fromIn').value = trip.from; $('toIn').value = trip.to;
     routeFromMe = false;   // a typed start, even one written as coordinates
-    if (trip.when) { applyWhen(trip.when); track('search-trip-when', trip.when.day || 'time'); }
+    if (trip.when) {
+      const far = applyWhen(trip.when);
+      // After "Finding you…" / "Start set to your location" on a drive from here.
+      if (far) { if (trip.fromHere) setTimeout(() => toast(far), 1800); else toast(far); }
+      track('search-trip-when', /^md/.test(trip.when.day || '') ? 'date' : trip.when.day || 'time');
+    }
   }
 
   /* A filter the LAST search set is dropped when this one doesn't name it: "chargers in sf"
@@ -5084,6 +5199,11 @@ $('placeIn').addEventListener('keydown', async e => {
     toast('Try a city, a ZIP, or "near me"');
     return;
   }
+
+  /* A state ("texas", "free chargers in oregon", "waffle house georgia"): the state view, before
+     any place lookup, online or off. */
+  const stq = stateAsked(p.place);
+  if (stq && showState(stq)) return;
 
   toast('Searching…');
   $('placeBox').classList.add('busy');
@@ -6903,17 +7023,18 @@ function leaveOf(first) {
 }
 /* "leaving tomorrow 8:00 am", "leaving Wed, Nov 25, 7:00 am": the words before a leaving clock. */
 const leaveDayWords = (L, first) => !L || !L[1] ? '' : L[1] === 1 ? 'tomorrow ' : dayLabel(todayDn(first) + L[1]) + ', ';
-/* The day picker: today, tomorrow and the next two weeks; while Thanksgiving is less than a month
-   away, through the Sunday after it, so the holiday week is one scroll away. */
+/* The day picker reaches as far as a typed drive or a link can (DAY_MAX): it stopped at two weeks,
+   so on Dec 10 Christmas could be typed but not picked (BUG-C18). The holidays people drive for
+   are named, so the week that matters is easy to find in the list. */
+const HOLIDAY_MD = { '12-24': 'Christmas Eve', '12-25': 'Christmas', '12-31': "New Year's Eve", '01-01': "New Year's Day", '07-04': 'July 4th' };
+const dayName = dn => isThanksgiving(dn) ? 'Thanksgiving' : HOLIDAY_MD[isoOfDn(dn).slice(5)] || dayLabel(dn);
 function dayOptions(first, L) {
   const t = todayDn(first), sel = L ? L[1] : 0;
-  let last = 14;
-  for (let i = 0; i <= 30; i++) if (isThanksgiving(t + i)) last = Math.max(last, i + 3);
-  last = Math.max(last, sel);
+  const last = Math.max(DAY_MAX, sel);
   let out = '';
   for (let i = 0; i <= last; i++)
     out += `<option value="${i ? isoOfDn(t + i) : ''}"${i === sel ? ' selected' : ''}>${i === 0 ? 'Today' : i === 1 ? 'Tomorrow'
-      : isThanksgiving(t + i) ? 'Thanksgiving' : dayLabel(t + i)}</option>`;
+      : dayName(t + i)}</option>`;
   return out;
 }
 /* A day picked beside the hour: today drops a time already gone (it would mean tomorrow) and the
@@ -8128,18 +8249,7 @@ if (q.get('at')) {
   };
 } else if (q.get('state')) {
   const st = q.get('state').toUpperCase();
-  const inState = SITES.filter(s => s.st === st);
-  if (inState.length) {
-    boot = () => {
-      stateScope = st;
-      $('centerCard').classList.add('show');
-      $('centerCard').classList.add('statewide');
-      $('ccIcon').innerHTML = AREA_ICON.state;
-      $('ccLabel').textContent = STATE_NAME[st] || st;
-      render(); setSheet('mid'); syncUrl();
-      settleFit(() => L.latLngBounds(inState.map(s => [s.lat, s.lon])), [24, 24], 11);
-    };
-  }
+  if (SITES.some(s => s.st === st)) boot = () => showState(st);
 }
 if (q.get('hwy') && normHwy(q.get('hwy'))) {
   if (q.get('c')) corridorMi = corridorFrom(q.get('c'));

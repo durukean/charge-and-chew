@@ -1798,7 +1798,9 @@ eq(leaveDayWords([480, 1], S) + '|' + leaveDayWords([420, 12], S) + '|' + leaveD
 const T = d => Date.UTC(...d) / 864e5;
 eq([T([2026, 10, 26]), T([2026, 10, 19]), T([2029, 10, 22]), T([2029, 10, 29]), T([2025, 10, 27])].map(isThanksgiving), [true, false, true, false, true], 'Thanksgiving = 4th Thursday');
 const o = dayOptions(S, [480, 0]);
-eq([(o.match(/<option/g) || []).length, /value="2026-11-26">Thanksgiving</.test(o), /value="2026-11-29">Sun, Nov 29</.test(o), /value="" selected>Today</.test(o)], [17, true, true, true], 'day options through the Sunday after Thanksgiving');
+// BUG-C18: as far as a typed date reaches (DAY_MAX), the holidays named.
+eq([(o.match(/<option/g) || []).length, /value="2026-11-26">Thanksgiving</.test(o), /value="2026-11-29">Sun, Nov 29</.test(o), /value="" selected>Today</.test(o),
+    /value="2026-12-24">Christmas Eve</.test(o), /value="2027-01-01">New Year's Day</.test(o), /value="2027-01-12">Tue, Jan 12</.test(o)], [61, true, true, true, true, true, true], 'day options through DAY_MAX, holidays named');
 const at = (dn) => ({ dn, wd: new Date(dn * 864e5).getUTCDay() });
 eq([closedWhy('Chick-fil-A', at(T([2026, 10, 15]))) !== '', closedWhy('Chick-fil-A', at(T([2026, 10, 14]))), closedWhy('Walmart', at(T([2026, 10, 26]))) !== '',
     closedWhy('Walmart', at(T([2026, 10, 25]))), closedWhy('IHOP', at(T([2026, 10, 26]))), closedWhy('IKEA', at(T([2026, 10, 26]))), closedWhy('H-E-B', at(T([2026, 10, 26])))],
@@ -1893,7 +1895,8 @@ check(_live("const FIRST_RUN = (() => { for (let i = 0; i < localStorage.length;
 # (when = day@minutes); search_audit (full) checks the plan's link; this pins the wiring.
 check(_live("const w = tripWhen(t);")
       and _live("if (r) { if (w.when) r.when = w.when; return r; }")
-      and _live("if (trip.when) { applyWhen(trip.when); track('search-trip-when', trip.when.day || 'time'); }")
+      and _live("const far = applyWhen(trip.when);")
+      and _live("if (far) { if (trip.fromHere) setTimeout(() => toast(far), 1800); else toast(far); }")
       and _live("if (ahead) { leaveDay = isoOfDn(t + ahead); leavePick = w.min != null ? w.min : MORNING; }"),
       "a drive typed with a day and time no longer plans that leaving day and time")
 # ---- Batch B: UI-32..35, 40, 41 and B10/B13 ----
