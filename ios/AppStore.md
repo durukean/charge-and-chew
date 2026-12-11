@@ -3,9 +3,11 @@
 Everything App Store Connect asks for. 1.0.5 released 2026-10-19; 1.0.6 (build 35, the redesign)
 released 2026-10-20; 1.0.7 (build 36) released 2026-10-22; **1.0.8** (build 39, search audit
 fixes) approved 2026-10-26 and never released: it is folded into **1.1.0** (build 45, READY_FOR_SALE).
-**1.1.1** (build 46) released automatically after approval and is live since 2026-11-28 (READY_FOR_SALE).
-**1.1.2** (build 47) submitted 2026-11-28, WAITING_FOR_REVIEW, manual release: it waits for the user's "release". The old-design preview video is gone and still needs
-re-recording in the new design.
+**1.1.1** (build 46) released automatically after approval and was live 2026-11-28.
+**1.1.2** (build 47) is **live**, released 2026-11-29 (the public lookup shows 1.1.2 on
+2026-12-10). The 12-08 and 12-10 web fixes are not in it: they need a 1.1.3 build, which waits
+for the user's go-ahead. The old-design preview video is gone and still needs re-recording in
+the new design.
 
 **Name** (30): `Charge & Chew: EV Stops`
 **Subtitle** (30): `Fast chargers near good food`
@@ -13,7 +15,7 @@ re-recording in the new design.
 
 ---
 
-## 1.1.2 (build 47, submitted 2026-11-28; WAITING_FOR_REVIEW; release MANUAL)
+## 1.1.2 (build 47, submitted 2026-11-28; released 2026-11-29, live)
 
 First-run fixes from "Next (after 1.1.1)" below. Built from main `2fd2da44bc` plus the version
 bump (branch director/ios-112-2026-11-28); the IPA's Web/index.html, data.js, level2.js and
@@ -25,8 +27,7 @@ until the user says "release" (`POST /v1/appStoreVersionReleaseRequests`).
 **Promotional text:** back to the everyday line from 1.1.0 (the Thanksgiving event ends Dec 1):
 > Search that knows where you are: type a chain, a kind of place or a town and get the fast chargers near it, even on a weak signal.
 
-The live 1.1.1 listing still shows the Thanksgiving line until 1.1.2 is released (or it is
-changed by hand on 1.1.1).
+With 1.1.2 released (2026-11-29), this everyday line is the live one.
 
 **Keywords:** unchanged from 1.1.1. **Screenshots:** the six 1.1.1 shots, inherited. **Age rating:** unchanged.
 
