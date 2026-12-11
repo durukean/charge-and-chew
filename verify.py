@@ -1326,7 +1326,7 @@ check('id="appearanceSeg"' in _html and "function syncAppearanceSeg" in _html, "
 check("'#filters .seg.wide[data-f] button'" in _html and "'#filters .seg.wide[data-f]'" in _html,
       "the filter wiring grabs every segment in the sheet again and overwrites the Appearance handlers")
 check("track('longpress-pin')" in _html, "press-and-hold to drop a pin is gone — phones have no pin button")
-check(".moreend::before{" in _html and "＋ All chains" in _html, "the sticky All-chains chip lost its fade")
+check(".moreend::before{" in _html and "＋<span class=\"mt\"> All chains</span>" in _html, "the sticky All-chains chip lost its fade")
 check('id="poiRetry"' in _html
       and re.search(r"\$\('poiRetry'\)\.onclick = \(\) => runLivePoi\(intent,", _html) is not None,
       "a failed live lookup is only a 3-second toast again — on a phone that reads as nothing "
@@ -1722,7 +1722,7 @@ check("--gutter:16px;" in _html
 # whose backing runs under the whole chip and past the row's top and bottom (clipped by the
 # row). A fade 4 px taller than the chip, beside it only, drew a box, and chips showed past
 # the chip's round corners (light and dark, 375 px).
-check(re.search(r"\+ `<span class=\"moreend\"><button class=\"chip more\" id=\"moreChip\">＋ All chains</button></span>`;", _html) is not None
+check(re.search(r"\+ `<span class=\"moreend\"><button class=\"chip more\" id=\"moreChip\" aria-label=\"All chains\">＋<span class=\"mt\"> All chains</span></button></span>`;", _html) is not None
       and ".moreend::before{content:'';position:absolute;z-index:-1;top:-40px;bottom:-40px;left:-48px;right:0;" in _html
       and "background:linear-gradient(to right,transparent,var(--surface) 40px)}" in _html
       and ".chip.more{border-style:dashed;color:var(--txt);background:var(--surface);" in _html
@@ -2161,7 +2161,7 @@ check(_html.count("localStorage.setItem('cc_filters'") == 1
 # UI-26: the stop card's actions stay pinned to the bottom of its scrolling content, above the
 # signal icons (Leaflet's map-pane svg z-index 200 painted them through the bar).
 check(".pp-links{position:sticky;bottom:0;z-index:2;background:var(--surface);" in _html
-      and ".leaflet-popup-content .ui-i{z-index:auto}" in _html and ".pp-links::before{content:''" in _html,
+      and ".leaflet-popup-content .ui-i,.leaflet-popup-content svg{z-index:auto}" in _html and ".pp-links::before{content:''" in _html,
       "the stop card's Directions/More row scrolls out of view again on a phone (UI-26)")
 # UI-27: the phone styles cover every width the phone layout runs at (wideLayout() is 900 px).
 check("const wideLayout = () => window.matchMedia('(min-width:900px)').matches;" in _html
@@ -2428,7 +2428,7 @@ _sg0, _sg1 = _html.find("const LATE = new Set(["), _html.find("function breakPic
 check(_sg0 > 0 and _sg1 > _sg0, "the stop-signal block (LATE ... breakPicks) is missing")
 _SIG = _html[_sg0:_sg1] if _sg0 > 0 and _sg1 > _sg0 else ""
 _pp = _html[_html.index("function popupHtml(s) {"):_html.index("function popupHtml(s) {") + 12000]
-check(re.search(r"\n    \$\{cardSigs\(s\)\}\n    \$\{planLine\(s\)\}\n    <div class=\"pp-links\">", _pp) is not None,
+check(re.search(r"\n    \$\{cardSigs\(s\)\}\n    \$\{planLine\(s\)\}\n    \$\{!carLine && s\.lvl !== 2 && s\.kw \? '<button type=\"button\" class=\"pp-setcar\" data-setcar>[^\n]*\n    <div class=\"pp-links\">", _pp) is not None,
       "the stop card no longer shows its signal line (cardSigs)")
 check("<span class=\"tag iso\">isolated</span>' : ''}${rowSigs(s, xhAll, shut.length ? C : null)}</div>" in _html,
       "list rows no longer carry their signal (rowSigs)")
@@ -2985,6 +2985,23 @@ _cjs = _cjs[:_cjs.index("\n}\n")]
 for _frag in ("k = kw ? 0.9 * kw : cmax", "if (k >= cmax) return e * Math.log(1 / r) / (cmax * (1 - r));",
               "if (k <= r * cmax) return e / k;", "return e * (x0 / k + Math.log(k / (r * cmax)) / (cmax * (1 - r)));"):
     check(_frag in _cjs, f"chargeHoursOf() changed without planner.charge_hours(): missing '{_frag}' (BUG-C06)")
+
+# ---- Batch E (2026-12-10): call sites; tools/ui_fit_check.mjs checks what they do on screen ----
+# UI-58/60: the card opens at its food when short, and pins its name while scrolled.
+check(_live("foodFirst(box, head);")
+      and _live("box.addEventListener('scroll', () => head.classList.toggle('stuck', box.scrollTop > 2), { passive: true });"),
+      "the stop card no longer opens at its food on a short card, or no longer pins its name (UI-58/60)")
+_ppE = _html[_html.index("function popupHtml(s) {"):]
+_ppE = _ppE[:_ppE.index("\n}\n")]
+check(_ppE.index("${cardSigs(s)}") < _ppE.index('class="pp-setcar" data-setcar') and _ppE.count('class="pp-setcar"') == 1
+      and "${s.h24 ? '<span class=\"tag\">24h</span>' : ''}" in _ppE
+      and _ppE.index("<span class=\"tag\">24h</span>") < _ppE.index("<span class=\"pp-nn\">"),
+      "the stop card puts 'How long would I charge here?' before the food again, or 24h after the network (UI-58/59)")
+check(".pp-nn{display:flex;flex:1 1 100%;" in _html, "the stop card's network no longer takes its own line, so 24h can orphan again (UI-59)")
+# UI-86 / UI-63: Larger Text's factor for the icons, set from the shell's text-size-adjust.
+check(_live("if (window.MutationObserver) new MutationObserver(tsa).observe(r, { attributes: true, attributeFilter: ['class'] });")
+      and "calc(14px * var(--tsa,1.5))" in _html,
+      "icons no longer grow with Larger Text (--tsa, UI-86)")
 
 print(f"checked data.js, {len(pages)} pages, sitemap, assets")
 for w in warn:   # on the runner, an annotation on the run's page, not a line in a long log

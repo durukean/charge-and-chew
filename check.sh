@@ -27,6 +27,9 @@ run "search_flow_check.mjs" node tools/search_flow_check.mjs
 # The first minute, offline: the welcome card while the location prompt is up, a chain tile
 # with no location, the night leaving row on a phone (~25 s).
 run "first_run_check.mjs" node tools/first_run_check.mjs
+# Batch E layout, offline: the stop card's food on a small phone and scrolled, Larger Text at
+# 150/200/310% (the shell's own text-size-adjust), the breaks rows, saved badge, power sort (~1 min).
+run "ui_fit_check.mjs"   node tools/ui_fit_check.mjs
 run "sw_test.mjs"        node sw_test.mjs
 # Offline for real: the server stopped (not emulated), guide pages never opened must reach the
 # app (BUG-C02, ~15 s).

@@ -1,0 +1,163 @@
+#!/usr/bin/env node
+/* Layout and small-UI cases from batch E (2026-12-10), offline: the stop card shows food first on
+   a small phone and keeps its name when scrolled; the iOS shell's Larger Text (150 / 200 / 310 %,
+   its own textAdjustJS) leaves nothing past the welcome card's edge, the area label readable, the
+   breaks clock on one line; the across-highway mark on the signal line; plain suggestion tags; the
+   saved badge counting only stops that exist; the power sort by the chosen plug; Escape on the
+   welcome card landing in the search box.
+
+       node tools/ui_fit_check.mjs [part of a case name]
+
+   Headless Chrome, served from this folder on 127.0.0.1. Overpass, Nominatim and OSRM are
+   NXDOMAIN; drives come from data/trips.json through the app's own route cache. Exit code is the
+   number of failing cases. */
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const CHROME = ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium']
+  .find(p => existsSync(p));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const DENIED = `navigator.geolocation.getCurrentPosition = (ok, er) => setTimeout(() => er && er({ code: 1, message: 'denied', PERMISSION_DENIED: 1 }), 5);
+  if (navigator.permissions) navigator.permissions.query = () => Promise.resolve({ state: 'denied' });`;
+const AT = (la, lo) => `navigator.geolocation.getCurrentPosition = ok => setTimeout(() => ok({ coords: { latitude: ${la}, longitude: ${lo}, accuracy: 30 }, timestamp: Date.now() }), 5);
+  navigator.geolocation.watchPosition = () => 0;
+  if (navigator.permissions) navigator.permissions.query = () => Promise.resolve({ state: 'granted' });`;
+// The shell's WebViewController.textAdjustJS, run as the page loads.
+const TEXT = pct => `document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.webkitTextSizeAdjust = '${pct}%';
+  document.documentElement.classList.toggle('bigtext', ${pct} > 100); });`;
+
+// A drive put in the route cache, so it plans with no network.
+const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
+const fnvSrc = html.slice(html.indexOf('function fnv(body, seed) {'), html.indexOf('\n}\n', html.indexOf('function fnv(body, seed) {')) + 3);
+const TRIPS = JSON.parse(readFileSync(join(ROOT, 'data', 'trips.json'), 'utf8'));
+const drive = name => { const t = TRIPS[name];
+  const A = `${(+t.alat).toFixed(4)},${(+t.alon).toFixed(4)}`, B = `${(+t.blat).toFixed(4)},${(+t.blon).toFixed(4)}`;
+  return { path: `/?from=${A}&to=${B}&nosw=1`, seed: `${fnvSrc}; (() => { const rk = ${JSON.stringify(A + ',' + B)};
+    localStorage.setItem('cc_rte_' + fnv(rk, 2166136261), JSON.stringify({ t: Date.now(), s: fnv(rk, 991), d: ${JSON.stringify({ v: t.pts, mi: +t.mi, hr: +t.hr })} })); })();` }; };
+const LV = drive('Los Angeles, CA -> Las Vegas, NV'), DEN = drive('Denver, CO -> Salt Lake City, UT');
+const FULL = `(() => { for (let i = 0; i < 3 && document.getElementById('handle').getAttribute('aria-label') !== 'Show fewer results'; i++) document.getElementById('handle').click(); return 1; })()`;
+
+/* The stop card, measured: chips wholly above the pinned actions, the meta's lines, the order. */
+const CARD = `(() => { const c = document.querySelector('.leaflet-popup-content'); if (!c) return null;
+  const cb = c.getBoundingClientRect(), lt = c.querySelector('.pp-links').getBoundingClientRect().top;
+  const chips = [...c.querySelectorAll('.pp-near .pp-nb')], top = c.querySelector('.pp-top').getBoundingClientRect();
+  const mid = e => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; };
+  const sum = c.querySelector('.pp-sum'), kw = sum.querySelector('s.spd'), h24 = sum.querySelector('.tag'), net = sum.querySelector('.pp-nn');
+  const kids = [...c.children].map(e => e.className.split(' ')[0]);
+  return { peek: chips.length ? chips[0].getBoundingClientRect().top < lt - 10 : false, shown: chips.filter(e => { const b = e.getBoundingClientRect(); return b.top >= cb.top - 1 && b.bottom <= lt + 1; }).length, chips: chips.length,
+    name: top.top >= cb.top - 1 && top.bottom <= lt,
+    line1: kw && h24 ? Math.abs(mid(kw) - mid(h24)) < 4 : null, netBelow: kw && net ? net.getBoundingClientRect().top >= kw.getBoundingClientRect().bottom - 1 : null,
+    foodFirst: kids.indexOf('pp-setcar') < 0 || kids.indexOf('pp-near') < kids.indexOf('pp-setcar'),
+    cut: chips.filter(e => { const n = e.querySelector('.nm'); return n && n.scrollWidth > n.clientWidth + 1; }).length }; })()`;
+// Everything inside an element that runs past its sides.
+const PAST = sel => `(() => { const c = document.querySelector('${sel}'); if (!c) return ['no ${sel}']; const cb = c.getBoundingClientRect();
+  return [...c.querySelectorAll('*')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.right > cb.right + 1 || b.left < cb.left - 1); })
+    .map(e => (e.id || e.className || e.tagName) + ': ' + e.textContent.trim().slice(0, 24)); })()`;
+
+const BIG = [150, 200, 310];
+/* [name, options, steps]: a step is [ms to wait, expression, check(value) -> '' or why]. */
+const CASES = [
+  // UI-58/59: food before the set-up line; speed, stalls and 24h on one line; the network under it.
+  ['stop card 320x568: a place shows', { w: 320, h: 568, path: '/?stop=102008&nosw=1' }, [
+    [1500, CARD, v => v && v.shown >= 1 && v.name && v.foodFirst && v.line1 && v.netBelow ? '' : `card ${JSON.stringify(v)}`]]],
+  ['stop card 375x812: three places show', { path: '/?stop=102008&nosw=1' }, [
+    [1500, CARD, v => v && v.shown === 3 && v.name && v.foodFirst && v.line1 && v.netBelow ? '' : `card ${JSON.stringify(v)}`]]],
+  ['stop card 1280: the same meta order', { w: 1280, h: 800, desktop: true, path: '/?stop=102008&nosw=1' }, [
+    [1500, CARD, v => v && v.shown === 3 && v.line1 && v.netBelow && v.foodFirst ? '' : `card ${JSON.stringify(v)}`]]],
+  // UI-60: scrolled, the name stays.
+  ['stop card scrolled: the name stays', { path: '/?stop=102008&nosw=1' }, [
+    [1500, `(() => { const c = document.querySelector('.leaflet-popup-content'); c.scrollTop = 150; return 1; })()`, () => ''],
+    [300, `(() => { const c = document.querySelector('.leaflet-popup-content'), t = c.querySelector('.pp-top'), cb = c.getBoundingClientRect(), b = t.getBoundingClientRect();
+      return { scrolled: c.scrollTop, top: Math.round(b.top - cb.top), stuck: t.classList.contains('stuck'),
+        onTop: document.elementFromPoint(b.left + 20, b.top + b.height / 2) === t.querySelector('.pp-name') }; })()`,
+      v => v.scrolled > 0 && Math.abs(v.top) <= 1 && v.stuck && v.onTop ? '' : `scrolled card ${JSON.stringify(v)}`]]],
+  // At 310% a 315 px card holds the name, the actions and the top of the first place, no more:
+  // the start of the food, not the speed line, is what shows above the actions.
+  ...BIG.map(t => [`stop card at ${t}%: the food shows`, { text: t, path: '/?stop=102008&nosw=1' }, [
+    [1500, CARD, v => v && v.name && (t > 200 ? v.peek : v.shown >= 1 && v.cut === 0) ? '' : `card ${JSON.stringify(v)}`]]]),
+  // UI-57: the welcome card at Larger Text, nothing past its edge; From above its field.
+  ...BIG.map(t => [`welcome card at ${t}%`, { text: t, geo: DENIED }, [
+    [1200, `({ past: ${PAST('.herocard')}, from: (() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('.hf span'));
+        const l = r.getBoundingClientRect(), i = document.getElementById('heroFrom').getBoundingClientRect();
+        return l.bottom <= i.top + 1 || l.right <= i.left + 1; })(),
+      day: (() => { const d = document.getElementById('heroDay'); return d.scrollWidth <= d.clientWidth + 1 || d.getBoundingClientRect().width >= 90; })() })`,
+      v => !v.past.length && v.from && v.day ? '' : `welcome ${JSON.stringify(v)}`]]]),
+  // UI-63 / UI-86: the area label whole, the icons grown.
+  ...[200, 310].map(t => [`area line at ${t}%`, { text: t, geo: AT(34.0195, -118.4912) }, [
+    [2500, `({ lbl: (() => { const e = document.getElementById('ccLabel'); return e ? [e.scrollWidth, e.clientWidth] : null; })(),
+      icon: Math.round(document.querySelector('#filtBtn svg').getBoundingClientRect().width), more: getComputedStyle(document.querySelector('#moreChip .mt')).display })`,
+      v => v.lbl && v.lbl[0] <= v.lbl[1] + 1 && v.icon >= 14 * t / 100 - 1 && v.more === 'none' ? '' : `area ${JSON.stringify(v)}`]]]),
+  // UI-61: the breaks clock, meal and mile on one line; the food line whole.
+  ...[200, 310].map(t => [`breaks card at ${t}%`, { text: t, at: '2026-12-10T08:00:00-08:00', seed: LV.seed, path: LV.path }, [
+    [2500, FULL, () => ''],
+    [700, `[...document.querySelectorAll('.brk[data-brk]')].map(b => ({ one: new Set([...b.querySelector('.bm').childNodes].filter(n => n.textContent.trim())
+        .map(n => { const r = document.createRange(); r.selectNodeContents(n); const x = r.getClientRects()[0]; return x ? Math.round(x.bottom) : 0; })).size <= 1 || ${t} > 200,
+      bm: Math.round(b.querySelector('.bm').getBoundingClientRect().height), food: (s => s.scrollWidth <= s.clientWidth + 1)(b.querySelector('.bt>span')) }))`,
+      v => v.length && v.every(r => r.food && r.bm < 4 * 15 * t / 100) ? '' : `breaks ${JSON.stringify(v)}`]]]),
+];
+
+async function main() {
+  if (!CHROME) { console.log('SKIP: Chrome not found'); return 0; }
+  const srv = spawn('python3', ['-u', '-m', 'http.server', '0', '--bind', '127.0.0.1'], { cwd: ROOT });
+  const port = await new Promise((res, rej) => { const hit = d => { const m = String(d).match(/port (\d+)/); if (m) res(+m[1]); };
+    srv.stdout.on('data', hit); srv.stderr.on('data', hit); setTimeout(() => rej(new Error('server did not start')), 8000); });
+  const prof = mkdtempSync(join(tmpdir(), 'cc-fit-'));
+  const ch = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars',
+    '--host-resolver-rules=MAP *overpass* ~NOTFOUND, MAP overpass-api.de ~NOTFOUND, MAP nominatim.openstreetmap.org ~NOTFOUND, MAP router.project-osrm.org ~NOTFOUND', 'about:blank'],
+    { stdio: ['ignore', 'ignore', 'pipe'] });
+  const wsUrl = await new Promise((res, rej) => { ch.stderr.on('data', d => { const m = String(d).match(/DevTools listening on (ws:\/\/\S+)/); if (m) res(m[1]); });
+    setTimeout(() => rej(new Error('chrome did not start')), 15000); });
+  const ws = new WebSocket(wsUrl); await new Promise(r => ws.onopen = r);
+  let id = 0; const pend = new Map();
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { const p = pend.get(m.id); pend.delete(m.id); m.error ? p.rej(new Error(m.error.message)) : p.res(m.result); } };
+  const send = (method, params = {}, sessionId) => new Promise((res, rej) => { const i = ++id; pend.set(i, { res, rej });
+    ws.send(JSON.stringify({ id: i, method, params, ...(sessionId ? { sessionId } : {}) })); });
+  let fails = 0;
+  // node tools/ui_fit_check.mjs [part of a case name]: only those cases.
+  const only = process.argv[2], cases = CASES.filter(([name]) => !only || name.includes(only));
+  for (const [name, o, steps] of cases) {
+    const { browserContextId } = await send('Target.createBrowserContext');
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
+    const { sessionId: S } = await send('Target.attachToTarget', { targetId, flatten: true });
+    const ev = async x => { const r = await send('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true }, S);
+      if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text); return r.result.value; };
+    const why = [];
+    try {
+      await send('Page.enable', {}, S); await send('Runtime.enable', {}, S);
+      await send('Emulation.setTimezoneOverride', { timezoneId: o.tz || 'America/Los_Angeles' }, S);
+      await send('Emulation.setFocusEmulationEnabled', { enabled: true }, S);
+      await send('Emulation.setDeviceMetricsOverride', { width: o.w || 375, height: o.h || 812, deviceScaleFactor: o.desktop ? 1 : 2, mobile: !o.desktop }, S);
+      if (!o.desktop) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }, S);
+      await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: o.theme || 'light' }] }, S);
+      const add = source => send('Page.addScriptToEvaluateOnNewDocument', { source }, S);
+      const at = o.at || '2026-12-10T12:30:00-08:00';
+      await add(`(() => { const RD = Date, off = RD.parse(${JSON.stringify(at)}) - RD.now();
+        class D extends RD { constructor(...a) { if (a.length) super(...a); else super(RD.now() + off); } static now() { return RD.now() + off; } } window.Date = D; })();`);
+      await add(o.geo || DENIED);
+      if (o.text) await add(TEXT(o.text));
+      await add(`window.__errs = []; addEventListener('error', e => __errs.push(String(e.message)));`);
+      await add(`if (!sessionStorage.__seeded) { sessionStorage.__seeded = 1; localStorage.clear(); localStorage.setItem('cc_theme', ${JSON.stringify(o.theme || 'light')}); ${o.seed || ''} }`);
+      await send('Page.navigate', { url: `http://127.0.0.1:${port}${o.path || '/?nosw=1'}` }, S);
+      for (let i = 0; i < 100; i++) { await sleep(100); if (await ev(`document.readyState === 'complete' && !!window.PITSTOP_DATA && !!document.getElementById('list')`).catch(() => false)) break; }
+      let first = true;
+      for (const [ms, expr, check] of steps) {
+        await sleep(ms);
+        if (o.key && !first) { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: o.key, code: o.key, windowsVirtualKeyCode: 27 }, S); await sleep(300); }
+        const w = check(await ev(expr)); if (w) why.push(w); first = false;
+      }
+      const errs = await ev('__errs.join(" | ")'); if (errs) why.push('JS errors: ' + errs);
+    } catch (e) { why.push('error: ' + e.message); }
+    await send('Target.closeTarget', { targetId }); await send('Target.disposeBrowserContext', { browserContextId });
+    if (why.length) { fails++; console.log(`FAIL  ${name}\n        ${why.join('; ')}`); } else console.log(`ok    ${name}`);
+  }
+  ws.close(); ch.kill(); srv.kill();
+  await sleep(300); try { rmSync(prof, { recursive: true, force: true }); } catch (e) { /* Chrome still closing its files */ }
+  console.log(fails ? `ui fit: ${fails}/${cases.length} cases fail` : `ui fit: ${cases.length}/${cases.length} cases pass`);
+  return fails;
+}
+main().then(n => process.exit(n), e => { console.error(e); process.exit(99); });

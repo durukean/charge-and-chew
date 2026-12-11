@@ -18,6 +18,18 @@ if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandl
    forces it for testing on a desktop. */
 if (/\bTesla\/|QtCarBrowser/.test(navigator.userAgent) || /[?&]car=1\b/.test(location.search))
   document.documentElement.classList.add('car');
+/* Larger Text in the iOS app: the shell sets -webkit-text-size-adjust on <html>, then toggles
+   html.bigtext. Icons size from that factor, kept here as --tsa: em does not follow
+   text-size-adjust in every engine, and they stayed 12-16 px beside 30 px text (UI-86). */
+(function () {
+  var r = document.documentElement;
+  function tsa() {
+    var v = String(Math.max(1, (parseFloat(r.style.webkitTextSizeAdjust) || 100) / 100));
+    if (r.style.getPropertyValue('--tsa') !== v) r.style.setProperty('--tsa', v);
+  }
+  tsa();
+  if (window.MutationObserver) new MutationObserver(tsa).observe(r, { attributes: true, attributeFilter: ['class'] });
+})();
 try {
   var t = localStorage.getItem('cc_theme'), h = new Date().getHours();
   // In the app, the shell passes the theme the page last chose and paints its own splash in it.
@@ -427,11 +439,18 @@ html.native .splash-mark svg{width:96px;height:96px}
 /* 5 px of the top margin is padding inside the scroll box, so the star's keyboard ring (2.5 px
    outline, 2 px offset) is drawn whole rather than clipped at the top (UI-53, 2026-11-27). */
 .leaflet-popup-content{margin:9px 16px 14px;padding-top:5px;font-size:var(--fs-s);scrollbar-gutter:stable;
-  max-height:var(--pop-max,min(62vh,420px));overflow-y:auto;overscroll-behavior:contain}
+  max-height:var(--pop-max,min(62vh,420px));overflow-y:auto;overscroll-behavior:contain;
+  overflow-anchor:none}   /* the pinned name shrinks to a line as it sticks; anchoring scrolled the card back for it */
 
 .leaflet-popup-close-button{color:var(--dim2)!important;padding:9px 9px 0 0!important;font-size:19px!important}
 .pp-name:focus{outline:none}.pp-name:focus-visible{outline:2.5px solid var(--accent);outline-offset:2px;border-radius:4px}
-.pp-top{display:flex;align-items:flex-start;gap:8px;margin-bottom:5px;padding-right:22px}
+/* The name stays when the card scrolls (UI-60): it was the first thing to go, leaving only the x.
+   top/margin -5px is the scroll box's padding, so the header holds at its very top edge. */
+.pp-top{display:flex;align-items:flex-start;gap:8px;margin:-5px 0 5px;padding:5px 22px 0 0;
+  position:-webkit-sticky;position:sticky;top:-5px;z-index:3;background:var(--surface)}
+.pp-top.stuck{box-shadow:0 1px 0 var(--line);padding-bottom:6px}
+.pp-top.stuck .pp-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}   /* two lines at most once pinned: at 310% text a long name took half the card */
+.leaflet-popup-close-button{z-index:4}
 .pp-name{font-family:var(--display);font-weight:700;font-size:var(--fs-l);flex:1;line-height:1.2;letter-spacing:-.3px}
 .pp-fav{font-size:17px;color:var(--dim2);flex-shrink:0;line-height:1}
 .pp-fav.on{color:var(--star)}
@@ -459,7 +478,7 @@ html.native .splash-mark svg{width:96px;height:96px}
 :root[data-theme="dark"] .pp-links::before{background:linear-gradient(to bottom,rgba(27,26,24,0),var(--surface))}
 /* Leaflet gives every svg in the map pane z-index 200 (.leaflet-map-pane svg), which applies to
    an icon that is a flex item: the signal icons painted through the pinned actions. */
-.leaflet-popup-content .ui-i{z-index:auto}
+.leaflet-popup-content .ui-i,.leaflet-popup-content svg{z-index:auto}   /* and the network's mark, which painted over the pinned name (UI-60) */
 .pp-links a{flex:1;text-align:center;color:var(--txt);font-size:var(--fs-xs);text-decoration:none;font-weight:700;
   padding:8px;border-radius:10px;background:var(--surface2);border:1px solid var(--line)}
 .pp-links a:last-child{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
@@ -470,20 +489,25 @@ html.native .splash-mark svg{width:96px;height:96px}
 .pp-sum{display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;font-size:var(--fs-s);color:var(--dim);margin:2px 0 8px}
 .pp-sum s.spd{font-size:var(--fs-xs);padding:3px 8px}
 .pp-sum .tag{margin-left:0}
-.pp-nn{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--txt);min-width:0}
+/* Line 1 speed, stalls, 24h; line 2 the network, quiet: the same order on a phone and a desktop
+   (UI-59), and no "24h" alone on a line. */
+.pp-nn{display:flex;flex:1 1 100%;align-items:center;gap:6px;font-weight:500;color:var(--dim);min-width:0}
 .pp-nn .dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
 .pp-mile{font-weight:600;color:var(--accent)}
 .pp-warn1{color:var(--warn);font-size:var(--fs-xs);margin:0 0 8px;line-height:1.4}
 .pp-near{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 2px}
 .pp-nb{display:inline-flex;align-items:center;gap:5px;background:var(--chew-bg);border:1px solid transparent;
   border-radius:999px;padding:6px 10px;font-size:var(--fs-s);font-weight:600;color:var(--txt);text-decoration:none;
-  max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  max-width:100%;white-space:nowrap;min-width:0}
+/* The name gives way, never the minutes (and the chip itself doesn't clip, so its tap area can
+   reach past it). */
+.pp-nb .nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .pp-nb b{color:var(--chew);font-weight:700;font-size:var(--fs-xs)}
 .pp-nb.on{border-color:var(--chew)}
 .pp-nb .ohs{font-style:normal;font-size:var(--fs-2xs);font-weight:700;padding:1px 6px;border-radius:999px;margin-left:2px}
 .pp-nb .ohs.y{color:var(--good);background:var(--good-bg)}
 .pp-nb .ohs.n{color:var(--dim);background:var(--surface3)}
-.pp-setcar{display:block;width:100%;text-align:left;background:none;border:0;padding:2px 0 8px;margin:0;cursor:pointer;
+.pp-setcar{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 0 2px;margin:0;cursor:pointer;
   color:var(--dim);font:500 var(--fs-xs) var(--sans)}
 .pp-setcar b{color:var(--accent);font-weight:700}
 .leaflet-container a.pp-nb{color:var(--txt)}   /* Leaflet paints every popup link blue */
@@ -1090,6 +1114,53 @@ body.offline .overlay-top{padding-top:calc(env(safe-area-inset-top) + 40px)}
 html.bigtext #centerCard .rad button,html.bigtext #app.phone #sheet #centerCard .rad button{height:auto;min-height:30px;line-height:1.2}
 html.bigtext .row .ch{flex-wrap:wrap}
 html.bigtext .row .ch>span{white-space:normal}
+/* The stop card (UI-58): the places wrap instead of "Kri…", and More / Directions share a row
+   while they fit and stack when they don't (310%), with less padding: the text is the target. */
+/* The breaks card (UI-61): a 74 px clock column broke "10:05 am · Break · mile 115" into five
+   lines and the food line cut the restaurant ("500 kW · Bur…"). The clock, meal and mile become
+   one line over the stop, and the food wraps. The route card's line keeps its stop count. */
+html.bigtext .brk{flex-wrap:wrap;row-gap:2px}
+html.bigtext .brk .bm{flex:1 1 100%;flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+html.bigtext .brk.meal .bm i{align-self:auto}
+html.bigtext .brk .bt>span{white-space:normal}
+html.bigtext .breaks .bh small{display:block;margin:2px 0 0;white-space:normal}
+html.bigtext .bleave .bl{min-width:0;max-width:100%}
+html.bigtext .bleave select{min-width:0;max-width:100%}
+html.bigtext #routePanel.collapsed #routeInfo .sum i{white-space:normal}
+/* Icons beside text grow with it (UI-86): their width/height attributes held them at 12-16 px
+   beside 30 px text. The map's round buttons keep their size. */
+html.bigtext .ui-i,html.bigtext .sig .ui-i,html.bigtext .pp-cal .ui-i,html.bigtext .ci,html.bigtext .chip>svg,html.bigtext .chev{
+  width:calc(14px * var(--tsa,1.5));height:calc(14px * var(--tsa,1.5))}
+/* The area line (UI-63): "My…" in a 70 px slot beside the radius, a chip row that showed only
+   Filters beside a "+ All chains" grown to 45% of it, and "319 / stops" over two lines. The
+   radius takes its own line, the pinned chip keeps only its "+", and the sort and share move
+   under the count when the two don't fit. */
+html.bigtext #centerCard.show{flex-wrap:wrap}
+html.bigtext #centerCard .rad{order:3;flex:1 1 100%;justify-content:flex-start}
+html.bigtext .chip.more .mt{display:none}
+html.bigtext .sheethead{flex-wrap:wrap}
+html.bigtext .sheethead .t{flex:1 1 calc(130px * var(--tsa,1.5))}
+/* The welcome card (UI-57): "From" ran into its placeholder, the example drives and the chain
+   tiles ran past the card, "somewhere?" past its edge, and the day picker read "Tod". Labels
+   go above their fields and the grids take one column: em-sized columns don't follow the
+   shell's text-size-adjust in every engine, so nothing here depends on measuring the text. */
+html.bigtext .herocard h1{font-size:var(--fs-xl);overflow-wrap:anywhere}
+html.bigtext .hf{flex-wrap:wrap;gap:0 10px;padding-top:6px;padding-bottom:2px}
+html.bigtext .hf span{width:auto;flex:1 1 100%}
+html.bigtext .hf input{height:auto;min-height:40px}
+html.bigtext .hleave{flex-wrap:wrap}
+html.bigtext .hleave>span{flex:1 1 100%}
+html.bigtext .hleave select{flex:1 1 auto;max-width:100%;height:auto}
+html.bigtext .heroex,html.bigtext .herogrid{grid-template-columns:minmax(0,1fr)}
+html.bigtext .heroex button{white-space:normal;padding-top:6px;padding-bottom:6px}
+html.bigtext .heropick>span:nth-child(2),html.bigtext .heropick .c,html.bigtext .heropick .nw{white-space:normal;overflow-wrap:anywhere}
+html.bigtext .pp-nb,html.bigtext .pp-nb .nm{white-space:normal}
+html.bigtext .pp-nb b{white-space:nowrap}
+html.bigtext .pp-nb{border-radius:16px}
+html.bigtext .pp-name{overflow-wrap:anywhere}
+html.bigtext .pp-top.stuck .pp-name{-webkit-line-clamp:1}
+html.bigtext .pp-links{flex-wrap:wrap}
+html.bigtext .pp-links a,html.bigtext .pp-links .pp-morebtn,html.bigtext .pp-links .pp-navbtn{flex:1 1 auto;padding-top:6px;padding-bottom:6px}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 78px);
   transform:translateX(-50%) translateY(14px);background:var(--txt);color:var(--bg);font-size:var(--fs-s);
   font-weight:600;padding:11px 19px;border-radius:13px;box-shadow:var(--sh);z-index:4000;opacity:0;
@@ -1165,7 +1236,7 @@ html.bigtext .row .ch>span{white-space:normal}
   .bleave select{font-size:var(--fs-input);min-height:44px;padding:6px 8px}
   #filtNetList div[data-net]{min-height:44px;padding:0 10px;font-size:var(--fs-body)}
   .pp-links a{padding:13px 8px}.pp-links a.rep{padding:13px 4px}.pp-links .pp-morebtn{padding:13px 18px}
-  .pp-nb{padding:8px 10px;font-size:var(--fs-s)}
+  .pp-nb{padding:6px 10px;font-size:var(--fs-s)}
   .pp-sec a{display:inline-block;padding:10px 0}
   .pp-poi-l a,.pp-det a{display:inline-block;padding:10px 0}
   #heroSkip{padding:14px 6px}
@@ -1173,7 +1244,9 @@ html.bigtext .row .ch>span{white-space:normal}
   #icGo,#icNo,#sugg button{min-height:44px}
   /* UI-41: the last ones measured under 44 px on a phone */
   /* (the radius buttons reach 48 px through their ::after above) */
-  .pp-nb{min-height:44px}
+  /* 36 px to the eye, 44 to the finger: three chips took 140 px of a 169 px card at 320x568 (UI-58). */
+  .pp-near{gap:8px 6px}
+  .pp-nb{min-height:36px;position:relative}.pp-nb::after{content:'';position:absolute;top:-4px;right:0;bottom:-4px;left:0}
   .pp-setcar{min-height:44px;padding-top:8px}
   .pp-sig .sg{position:relative}.pp-sig .sg::after{content:'';position:absolute;top:-4px;right:0;bottom:-4px;left:0}
   .pp-fav::after{top:-14px;right:-14px;bottom:-14px;left:-14px;inset:-14px}
@@ -2240,22 +2313,22 @@ function popupHtml(s) {
   const near = ent.slice(0, 3).map(([k, v]) => {
     const at = mLatLng(s, v), d = mDist(s, v);
     const label = k === livePoiKey && livePoiFor[s.id] && livePoiFor[s.id].name ? livePoiFor[s.id].name : k;
-    const inner = `${bemo(k)} ${bname(label)} <b>${walkMin(d)} min</b>${xhMark(s, k)}`;
+    const inner = `<span class="nm">${bemo(k)} ${bname(label)}</span> <b>${walkMin(d)} min</b>${xhMark(s, k)}`;
     const hk = at && k !== livePoiKey ? ` data-hk="${esc(k)}" data-at="${at[0].toFixed(5)},${at[1].toFixed(5)}"` : '';
     return at ? `<a class="pp-nb${pri(k) ? ' on' : ''}"${hk} href="${gPlace(label, at[0].toFixed(5), at[1].toFixed(5))}" target="_blank" rel="noopener">${inner}</a>`
               : `<span class="pp-nb">${inner}</span>`;
   }).join('');
   return `<div class="pp-top"><div class="pp-name" id="ppn-${s.id}" tabindex="-1">${esc(s.name)}</div>
       <button class="pp-fav ${favs.has(s.id) ? 'on' : ''}" data-fav="${s.id}" aria-pressed="${favs.has(s.id)}" aria-label="${favs.has(s.id) ? 'Remove' : 'Save'} ${esc(s.name)}"><span aria-hidden="true">${favs.has(s.id) ? '★' : '☆'}</span></button></div>
-    <div class="pp-sum">${badge}${units ? `<span>${units}</span>` : ''}<span class="pp-nn">${netDot(s, 'dot')}${esc(s.net)}</span>${s.h24 ? '<span class="tag">24h</span>' : ''}${route && route.mileAt && route.mileAt.has(s.id) ? `<span class="pp-mile">mile ${route.mileAt.get(s.id)} of ${Math.round(route.mi).toLocaleString('en-US')}</span>` : ''}</div>
-    ${carLine ? carLine + (cm != null ? dwellAdvice(s, cm) : '')
-      : (s.lvl !== 2 && s.kw ? '<button type="button" class="pp-setcar" data-setcar>How long would I charge here? <b>Set your car</b></button>' : '')}
+    <div class="pp-sum">${badge}${units ? `<span>${units}</span>` : ''}${s.h24 ? '<span class="tag">24h</span>' : ''}${route && route.mileAt && route.mileAt.has(s.id) ? `<span class="pp-mile">mile ${route.mileAt.get(s.id)} of ${Math.round(route.mi).toLocaleString('en-US')}</span>` : ''}<span class="pp-nn">${netDot(s, 'dot')}${esc(s.net)}</span></div>
+    ${carLine ? carLine + (cm != null ? dwellAdvice(s, cm) : '') : ''}
     ${warns.length ? `<div class="pp-warn1">${warns[0]}</div>` : ''}
     ${poiBlock}
     ${ent.length ? `<div class="pp-near">${near}${ent.length > 3 ? `<span class="pp-nmore">+${ent.length - 3}</span>` : ''}</div>`
       : '<div class="pp-warn1">Nothing we track within a 10-minute walk — likely an isolated stop</div>'}
     ${cardSigs(s)}
     ${planLine(s)}
+    ${!carLine && s.lvl !== 2 && s.kw ? '<button type="button" class="pp-setcar" data-setcar>How long would I charge here? <b>Set your car</b></button>' : ''}
     <div class="pp-links">
       <button type="button" class="pp-morebtn" data-more aria-expanded="false">More</button>
       ${CAR ? '<button type="button" class="pp-navbtn" data-carnav>Navigate</button>'
@@ -2400,6 +2473,20 @@ function showPOIs(s) {
   }
 }
 
+/* A short card (320x568, or Larger Text) showed the name, the speed and no food at all (UI-58).
+   Open it scrolled just far enough that the first two places show, with the name pinned above
+   them; never past the first place, and not at all when they already show. */
+function foodFirst(box, head) {
+  const near = box.querySelector('.pp-near'), links = box.querySelector('.pp-links');
+  const nb = near ? near.querySelectorAll('.pp-nb') : [];
+  if (!nb.length || !links) return;
+  const want = nb[Math.min(1, nb.length - 1)].getBoundingClientRect().bottom;
+  const over = Math.ceil(want - (links.getBoundingClientRect().top - 18));   // 18: the fade over the actions
+  if (over <= 0) return;
+  const room = Math.floor(near.getBoundingClientRect().top - head.getBoundingClientRect().bottom - 8);
+  box.scrollTop = Math.max(0, Math.min(over, room));
+}
+
 /* fitBounds pads 40 px a side, but the popup is ~340 px wide and hangs off its marker, so a
    marker that lands at the left edge of the fitted bounds puts the popup's right half --
    the walk arrows and the Directions button -- off the screen. Seen on an iPhone in Las
@@ -2462,6 +2549,11 @@ map.on('popupopen', e => {
   const dir = el && el.querySelector('.pp-links a[href*="/maps/dir/"]');
   if (dir) dir.addEventListener('click', askReview);
   if (el) fillHours(el, e.popup._source && byId[e.popup._source._sid]);
+  const box = el && el.querySelector('.leaflet-popup-content'), head = el && el.querySelector('.pp-top');
+  if (box && head) {
+    box.addEventListener('scroll', () => head.classList.toggle('stuck', box.scrollTop > 2), { passive: true });
+    foodFirst(box, head);
+  }
   const src = e.popup._source;
   if (src && src._sid != null && byId[src._sid]) showPOIs(byId[src._sid]);
 });
@@ -3001,7 +3093,7 @@ function renderChips(keep) {
   el.innerHTML = top.map(k =>
     `<button class="chip ${active.has(k) ? 'on' : ''}" data-k="${esc(k)}">${bemo(k)} ${bname(k)}
       <span class="cnt" title="${chipCount(k).toLocaleString()} chargers within a 10-minute walk of ${esc(k)}${scopeCounts ? ' here' : ''}">${chipCount(k)}</span></button>`).join('')
-    + `<span class="moreend"><button class="chip more" id="moreChip">＋ All chains</button></span>`;
+    + `<span class="moreend"><button class="chip more" id="moreChip" aria-label="All chains">＋<span class="mt"> All chains</span></button></span>`;
   $('catchips').querySelectorAll('.chip[data-cat]').forEach(c => c.onclick = () => {
     const k = c.dataset.cat;
     anyCat = anyCat === k ? null : k;
@@ -8409,7 +8501,7 @@ if (matchMedia('(display-mode: standalone)').matches || q.get('src') === 'pwa') 
 if (!navigator.onLine) track('offline-use');
 
 /* The shell this page belongs to: sw.js's VERSION (verify.py keeps the two equal). */
-const SW_VER = 'cc-v59';
+const SW_VER = 'cc-v60';
 if ('serviceWorker' in navigator && q.get('nosw') !== '1' && !NATIVE) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').then(reg => {
