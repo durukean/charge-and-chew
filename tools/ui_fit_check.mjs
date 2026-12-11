@@ -99,6 +99,24 @@ const CASES = [
         .map(n => { const r = document.createRange(); r.selectNodeContents(n); const x = r.getClientRects()[0]; return x ? Math.round(x.bottom) : 0; })).size <= 1 || ${t} > 200,
       bm: Math.round(b.querySelector('.bm').getBoundingClientRect().height), food: (s => s.scrollWidth <= s.clientWidth + 1)(b.querySelector('.bt>span')) }))`,
       v => v.length && v.every(r => r.food && r.bm < 4 * 15 * t / 100) ? '' : `breaks ${JSON.stringify(v)}`]]]),
+  // UI-62: "across hwy" on the signal line (it was the part cut off the food line); no stray bar.
+  ['across hwy on the signal line', { theme: 'dark', at: '2026-12-10T18:00:00-07:00', tz: 'America/Denver', seed: DEN.seed, path: DEN.path }, [
+    [2500, FULL, () => ''],
+    [700, `[...document.querySelectorAll('.brk[data-brk]')].filter(b => /across hwy/.test(b.textContent)).map(b => ({
+      sig: !!b.querySelector('.bs .sig.xh'), food: /across/.test(b.querySelector('.bt>span').textContent),
+      bar: getComputedStyle(b.querySelector('.bs .sig.xh')).borderLeftWidth }))`,
+      v => v.length && v.every(r => r.sig && !r.food && r.bar === '0px') ? '' : `across-highway rows ${JSON.stringify(v)}`]]],
+  // UI-69: the examples' tags in plain words.
+  ['suggestion tags', { geo: DENIED, seed: `localStorage.setItem('cc_hero', '0');` }, [
+    [1200, `(document.getElementById('placeIn').focus(), 1)`, () => ''],
+    [400, `[...document.querySelectorAll('#sugg small')].map(e => e.textContent)`,
+      v => v.length && v.every(x => x === 'near you') ? '' : `tags ${JSON.stringify(v)}`]]],
+  // UI-70: "Use my current location" takes a finger 10 px off its 25 px glyph.
+  ['use-my-location tap target', { geo: DENIED, seed: `localStorage.setItem('cc_hero', '0');` }, [
+    [1200, `(document.getElementById('routeToggle').click(), 1)`, () => ''],
+    [500, `(() => { const u = document.getElementById('useLoc'), b = u.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+      return [[x, b.top - 8], [x, b.bottom + 8], [b.right + 8, y]].map(([px, py]) => u.contains(document.elementFromPoint(px, py))); })()`,
+      v => v.every(Boolean) ? '' : `useLoc misses a tap 8 px off its edge: ${JSON.stringify(v)}`]]],
 ];
 
 async function main() {

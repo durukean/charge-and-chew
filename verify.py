@@ -2446,7 +2446,7 @@ check(_live("const sigHtml = x => `<span class=\"sig ${x.kind}${x.n || x.closed 
       "rows, the stop card and the plan no longer draw signals with one component (sigHtml / .sig)")
 _moon = 'M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z'
 check(_html.count(_moon) == 1, "the late-food moon is used for something else again (Hide isolated stops had it)")
-check("' min' + (acrossHwy(s, k) ? ' · across hwy' : '') : ''}</span>${brkSigs(s, k, ms)}</span>" in _html,
+check("' <span class=\"nw wm\">' + walkMin(walk) + ' min</span>' : ''}</span>${brkSigs(s, k, ms)}</span>" in _html,
       "a planned break no longer says what is likely open at its clock (brkSigs)")
 check(re.search(r"(?m)^  if \(stop\) lateByHours\(el, stop, todo, tz\);$", _html) is not None,
       "the stop card's late-food line is no longer put right by OpenStreetMap hours (lateByHours)")
@@ -2675,7 +2675,8 @@ check("<i>${walkMin(walkTo(s, k, v))} min</i>${xhAll ? '' : xhMark(s, k)}</span>
       and "|| (xhAll && { kind: 'xh', n: 1, tag: 'across hwy', why: XH_WHY })" in _html
       and "<b>${walkMin(d)} min</b>${xhMark(s, k)}" in _html
       and "${acrossHwy(s, k) ? ' · across the highway' : ''}</span>" in _html
-      and "' min' + (acrossHwy(s, k) ? ' · across hwy' : '')" in _html,
+      and _live("  if (k && acrossHwy(s, k)) out.push({ kind: 'xh', n: 1, tag: 'across hwy', why: XH_WHY });")
+      and "' min' + (acrossHwy(s, k) ? ' · across hwy' : '')" not in _html,   # the signal line wraps; the food line's end was cut (UI-62)
       "a walk across a highway is no longer marked on rows, the stop card or the breaks (xhMark)")
 check("(acrossHwy(s, a[0]) - acrossHwy(s, b[0])) || walkTo(s, a[0], a[1]) - walkTo(s, b[0], b[1])" in _html
       and "(acrossHwy(s, a[0]) - acrossHwy(s, b[0])) || mDist(s, a[1]) - mDist(s, b[1])" in _html,
@@ -3002,6 +3003,9 @@ check(".pp-nn{display:flex;flex:1 1 100%;" in _html, "the stop card's network no
 check(_live("if (window.MutationObserver) new MutationObserver(tsa).observe(r, { attributes: true, attributeFilter: ['class'] });")
       and "calc(14px * var(--tsa,1.5))" in _html,
       "icons no longer grow with Larger Text (--tsa, UI-86)")
+# UI-69: the search examples in plain words.
+check("${SUGG_TAG[s.note] ? `<small>${SUGG_TAG[s.note]}</small>` : ''}</button>" in _html and "<small>${esc(s.note)}</small>" not in _html,
+      "the search examples show their data-source jargon again ('instant', 'live', 'brand'; UI-69)")
 
 print(f"checked data.js, {len(pages)} pages, sitemap, assets")
 for w in warn:   # on the runner, an annotation on the run's page, not a line in a long log
