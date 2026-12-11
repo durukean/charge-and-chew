@@ -19,8 +19,12 @@ the new design.
 Everything on the web from 2026-12-08 to 2026-12-11 (batches D–G, the data clean-up, the
 analytics bot filter), plus two fixes found in the 1.1.3 simulator pass: a refused location no
 longer brings up the Settings alert at every launch, and with Larger Text the map's cluster
-counts and credit keep their size. Built from branch director/ios-113-2026-12-11. Release is
-MANUAL: do not release until the user says "release".
+counts and credit keep their size. Built from branch director/ios-113-2026-12-11 (main
+`2be20a9f47` plus the version bump); the IPA's Web/index.html, data.js, level2.js and highways.js
+are byte-identical (sha256) to the repo. Build 48 processed VALID, usesNonExemptEncryption false.
+Version `f9a66dac-4a31-49e3-813d-ea99ed685199`, reviewSubmission
+`a4b6183a-b109-4bbf-80f3-29dc38cef030` (WAITING_FOR_REVIEW 2026-12-11). Release is MANUAL: do not
+release until the user says "release" (`POST /v1/appStoreVersionReleaseRequests`).
 
 **Promotional text:** unchanged (the everyday line). **Keywords, screenshots, age rating:** unchanged.
 
@@ -32,7 +36,8 @@ MANUAL: do not release until the user says "release".
 > • Better breaks: no long walks across a highway. Clearer station names and towns.
 > • A real iPad layout and a tidier map in busy cities.
 
-**Review notes** (the 1.1.2 notes, "what is new" steps replaced):
+**Review notes** (the 1.1.2 notes, "what is new" steps replaced; the opening "finds US DC fast
+chargers… No account, no login…" and closing data-source lines are kept around them):
 > WHAT IS NEW IN 1.1.3 — how to try it:
 > 1. On first launch the welcome card appears at once, while iOS asks for location. Tap Don't Allow: no further alert, now or on later launches. Everything below works without location.
 > 2. Search:  LA to Las Vegas on Dec 24   — the plan is for December 24, with timed breaks (e.g. 12:30 pm Lunch in Primm, NV).
