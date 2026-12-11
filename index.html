@@ -2986,21 +2986,70 @@ function render() {
   const showN = `Show ${vis.length.toLocaleString()} stop${vis.length === 1 ? '' : 's'}`;
   $('filtDone').textContent = showN; $('pkDone').textContent = showN;
   const filtering = chainQuery() || cat === 'fav';
-  const T = MTHEME[curDark ? 'dark' : 'light'];
   const clustered = drawClusters(vis);
+  lastMarks = { vis, visIds, filtering, clustered };
+  styleMarks();
+  renderList(vis);
+  renderLegend();
+  const rc = document.querySelector('#routeInfo .rcount');
+  if (rc) rc.textContent = routeCountText();
+  renderChips(chipScroll);
+  if (center) updateCenterSub(vis.length);
+}
+
+/* Metro zoom on a phone drew 300+ full marks (~16 px each) on top of one another: a blob that
+   covered the city names and could not be read (UI-67). Below THIN_ZOOM a result whose disc
+   would overlap one already drawn becomes a small dot in its network's colour instead -- still
+   on the map, still tappable, just not a full mark. Results are taken in the list's order, so
+   the stops at the top of the list are the ones that keep their marks. Measured in map pixels
+   at the current zoom, so it depends on the zoom alone (a pan changes nothing); the real
+   overlap, so a sparse area keeps every mark. Zoom in and they come back. */
+const THIN_ZOOM = 11;
+let lastMarks = null;
+function thinned(vis, filtering) {
+  const z = map.getZoom(), out = new Set();
+  if (!(z < THIN_ZOOM)) return out;
+  const d = 2 * ((filtering ? 8 : TOUCH ? 6 : 5.2) + 1.8) * 0.85, cells = new Map();
+  for (const s of vis) {
+    if (s.lvl === 2) continue;
+    const p = map.project([s.lat, s.lon], z), cx = Math.floor(p.x / d), cy = Math.floor(p.y / d);
+    let hit = false;
+    for (let i = -1; i <= 1 && !hit; i++) for (let j = -1; j <= 1 && !hit; j++) {
+      const c = cells.get((cx + i) + ':' + (cy + j));
+      if (c) for (const q of c) if ((q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y) < d * d) { hit = true; break; }
+    }
+    if (hit) { out.add(s.id); continue; }
+    const k = cx + ':' + cy;
+    if (!cells.has(k)) cells.set(k, []);
+    cells.get(k).push(p);
+  }
+  return out;
+}
+function styleMarks() {
+  if (!lastMarks) return;
+  const { visIds, filtering, clustered } = lastMarks;
+  const T = MTHEME[curDark ? 'dark' : 'light'];
+  const small = clustered ? new Set() : thinned(lastMarks.vis, filtering);
   const themeKey = (curDark ? 'd' : 'l') + (clustered ? 'C' : '');
+  const full = new Set();
   for (const s of SITES) {
     const m = mk[s.id];
     // skip markers whose appearance is unchanged — restyling all ~14.5k every keystroke
     // is what makes this feel slow on low-power hardware like an in-car browser
     const state = clustered ? 'h'
                 : (!inScope(s) || !passesNet(s) || !passesSpec(s)) ? 'h'
-                : visIds.has(s.id) ? (filtering ? 'a' : 'b') : 'g';
+                : visIds.has(s.id) ? (filtering ? 'a' : 'b') + (small.has(s.id) ? 's' : '') : 'g';
     const key = state + themeKey;
-    if (m._k === key) { if (state === 'a') m.bringToFront(); continue; }
+    if (state === 'a' || state === 'b') full.add(s.id);
+    if (m._k === key) continue;
     m._k = key;
     if (state === 'h') { m.setStyle({ radius: 0, opacity: 0, fillOpacity: 0, mark: null }); continue; }
     if (state === 'g') { m.setStyle({ radius: 2.6, weight: 0, fillColor: T.ghost, fillOpacity: .55, opacity: 1, mark: null }); continue; }
+    if (state === 'as' || state === 'bs') {
+      m.setStyle({ radius: TOUCH ? 3.4 : 3, weight: 1, mark: null, color: T.hotStroke, fillColor: netCol(s),
+        fillOpacity: .9, opacity: .9 });
+      continue;
+    }
     if (s.lvl === 2) {
       // Level 2: a hollow ring in the network colour, smaller than a fast charger's dot,
       // so the two never read as the same thing.
@@ -3014,14 +3063,9 @@ function render() {
     m.setStyle({ radius: (filtering ? 8 : TOUCH ? 6 : 5.2) + tz, weight: filtering ? 2 : 1.2, mark,
       color: T.hotStroke, fillColor: netCol(s),
       fillOpacity: filtering || tz ? .97 : .78, opacity: filtering ? 1 : .9 });
-    if (filtering) m.bringToFront();
   }
-  renderList(vis);
-  renderLegend();
-  const rc = document.querySelector('#routeInfo .rcount');
-  if (rc) rc.textContent = routeCountText();
-  renderChips(chipScroll);
-  if (center) updateCenterSub(vis.length);
+  // Full marks above the dots, the list's first stop on top.
+  if (filtering || small.size) for (let i = lastMarks.vis.length - 1; i >= 0; i--) if (full.has(lastMarks.vis[i].id)) mk[lastMarks.vis[i].id].bringToFront();
 }
 
 /* Zoomed out, ~13.7k individual dots are confetti rather than information — you cannot
@@ -3037,7 +3081,7 @@ function onZoomChanged() {
   // only re-render when clustering turns on/off, or the grid resolution changes
   if (lastClusterZ === null || now !== (lastClusterZ <= CLUSTER_ZOOM) || (now && z !== lastClusterZ)) {
     lastClusterZ = z; render();
-  } else lastClusterZ = z;
+  } else { lastClusterZ = z; if (!now) styleMarks(); }
 }
 function drawClusters(vis) {
   if (clusterLayer) { map.removeLayer(clusterLayer); clusterLayer = null; }

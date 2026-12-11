@@ -67,6 +67,13 @@ const US_FIT = `(() => { const m = window.__ccMap, mb = m.getContainer().getBoun
   const c = document.querySelector('.mapctl').getBoundingClientRect();
   return { w: +((b.x - a.x) / mb.width).toFixed(2), inside: a.x >= 0 && b.x <= mb.width && a.y >= top - 1 && b.y <= mb.height,
     clear: !c.width || b.x <= c.left - mb.left || b.y <= c.top - mb.top, z: m.getZoom(), box: [a.x, a.y, b.x, b.y].map(Math.round) }; })()`;
+/* The result marks as drawn (UI-67): every result still on the map (a full mark or a small dot),
+   and how many pairs of full marks in view sit on top of each other (centres under 11 px apart). */
+const MARKS_FIT = `(() => { const m = window.__ccMap, sz = m.getSize(), all = [];
+  m.eachLayer(l => { if (l._sid && l.options && l.options.fillOpacity > .5 && l.options.radius >= 3) all.push(l); });
+  const big = all.filter(l => l.options.radius > 4.5), pts = big.map(l => m.latLngToContainerPoint(l.getLatLng())).filter(p => p.x >= 0 && p.y >= 0 && p.x <= sz.x && p.y <= sz.y);
+  let over = 0; for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) if (pts[i].distanceTo(pts[j]) < 11) over++;
+  return { z: m.getZoom(), n: parseInt(document.getElementById('sheetTitle').textContent.replace(/,/g, '')), drawn: all.length, full: big.length, inView: pts.length, over }; })()`;
 const BIG = [150, 200, 310];
 /* [name, options, steps]: a step is [ms to wait, expression, check(value) -> '' or why]. */
 const CASES = [
@@ -77,6 +84,15 @@ const CASES = [
       [2500, US_FIT, v => v.w >= min && v.inside && v.clear ? '' : `lower 48 ${JSON.stringify(v)} (want width >= ${min}, inside, clear of the buttons)`]]]),
   ['national fit 375x812: no location', { seed: `localStorage.setItem('cc_hero', '0');` }, [
     [2500, US_FIT, v => v.w >= 0.8 && v.inside && v.clear ? '' : `lower 48 ${JSON.stringify(v)} (want width >= 0.8, inside, clear of the buttons)`]]],
+  // UI-67: Santa Monica at 25 mi (319 results) drew 300+ full marks in a heap on a phone. Every
+  // result stays on the map; no two full marks overlap. Zoomed in to 11.5, nothing is thinned.
+  ...[[375, 812], [768, 1024], [1024, 768], [1280, 800]].map(([w, h]) =>
+    [`map marks ${w}x${h}: Santa Monica 25 mi`, { w, h, desktop: w >= 1024, path: '/?at=34.0195,-118.4912&r=25&nosw=1', seed: `localStorage.setItem('cc_hero', '0');` }, [
+      [2500, MARKS_FIT, v => v.n > 250 && v.drawn === v.n && v.over === 0 && v.full >= 40 ? '' : `marks ${JSON.stringify(v)} (want every result drawn, >= 40 full marks, none on top of another)`]]]),
+  ['map marks 375x812: zoomed in, all full', { path: '/?at=34.0195,-118.4912&r=10&nosw=1', seed: `localStorage.setItem('cc_hero', '0');` }, [
+    [2500, MARKS_FIT, v => v.n > 50 && v.full < v.n ? '' : `marks at 10 mi ${JSON.stringify(v)} (want some thinned at zoom ${v.z})`],
+    [100, `(window.__ccMap.setZoom(11.5, { animate: false }), 1)`, () => ''],
+    [800, MARKS_FIT, v => v.z === 11.5 && v.drawn === v.n && v.full === v.n ? '' : `marks ${JSON.stringify(v)} (want every result a full mark at zoom 11.5)`]]],
   // UI-58/59: food before the set-up line; speed, stalls and 24h on one line; the network under it.
   ['stop card 320x568: a place shows', { w: 320, h: 568, path: '/?stop=102008&nosw=1' }, [
     [1500, CARD, v => v && v.shown >= 1 && v.name && v.foodFirst && v.line1 && v.netBelow ? '' : `card ${JSON.stringify(v)}`]]],
