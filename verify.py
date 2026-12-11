@@ -366,7 +366,7 @@ check("'ice cream': 'Ice cream shop'" in _html and "'icea cream': 'Ice cream sho
       "searches for ice cream (and its misspellings) no longer resolve to the precomputed category")
 check(re.search(r"(?m)^\s*center\.restored = true;", _html) is not None and re.search(r"if \(center && center\.restored\) \{", _html) is not None,
       "a search with no place uses an area restored from a previous visit again (the 'other state' bug)")
-check("locate('center', hp ? { thenPoi: hp } : {});" in _html,
+check("locate('center', hp ? { thenPoi: hp } : { silentDeny: true });" in _html,
       "'<category> near me' forgets the category again")
 # The static pages mirror the app's rows: network marks read from index.html (one source).
 _ih = open(os.path.join(HERE, "near", "in-n-out", "ca", "index.html"), encoding="utf-8").read() if os.path.exists(os.path.join(HERE, "near", "in-n-out", "ca", "index.html")) else ""
@@ -2747,7 +2747,11 @@ _t0, _t1 = _html.find("const ST_TZ = "), _html.find("/* The nearest of the given
 check(0 < _c0 < _c1 and 0 < _t0 < _t1, "the calendar block (icsTime ... calEvents) or the time-zone block is missing")
 if _node and 0 < _c0 < _c1 and 0 < _t0 < _t1:
     _lines = lambda pat: re.search(pat, _html, re.M).group(0)
-    _cal = subprocess.run([_node, "-e", _html[_t0:_t1] + "\n" + _lines(r"^const tripEnd = .*$") + "\n" + _lines(r"^const slugOf = .*$") + "\n"
+    # tripEnd() names a coordinate end by a town within 3 miles (BUG-C16): no towns here, so the
+    # typed names below are what it returns.
+    _te0 = _html.find("function tripEnd(v, s, mine) {")
+    _te = _html[_te0:_html.find("\n}\n", _te0) + 2] if _te0 > 0 else "const tripEnd = undefined;"
+    _cal = subprocess.run([_node, "-e", _html[_t0:_t1] + "\nconst PLACES = [], MI = 1609.34, hav = () => 1e9; let routeFromMe = false;\n" + _te + "\n" + _lines(r"^const slugOf = .*$") + "\n"
         + _lines(r"^const shortCity = .*$") + "\n" + r"""
 const BRANDS = { "Carl's Jr.": { cat: 'food' }, 'IHOP': { cat: 'food' }, 'Subway': { cat: 'food' }, "Wendy's": { cat: 'food' }, 'Walmart': { cat: 'store' } };
 const BUNDLED_KEYS = new Set(Object.keys(BRANDS)), MATCH = {};

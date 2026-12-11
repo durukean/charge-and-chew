@@ -3660,7 +3660,9 @@ function locate(target, opts) {
   // than leaving the user staring at an unchanged map.
   function fallback(msg) {
     // "On the way to Tahoe" without a location: the destination is filled; ask for a start.
-    if (opts.thenRoute) { toast('Type where you\u2019re starting from'); if (!TOUCH) setTimeout(() => $('fromIn').focus(), 300); return; }
+    /* A link from=me (a reload, a bookmark) focuses From on a phone too: nothing was being typed,
+       so no keyboard is pulled from under anyone, and the route panel was a silent dead end (C12). */
+    if (opts.thenRoute) { toast('Type where you\u2019re starting from'); if (!TOUCH || opts.focusFrom) setTimeout(() => $('fromIn').focus(), 300); return; }
     if (opts.onFail) return opts.onFail();   // the automatic one at start-up: no complaint
     if (opts.silentDeny && active.size) return nearestTz();
     toast(msg);
@@ -4288,6 +4290,11 @@ function parseQuery(raw) {
     place = place === 'wa' ? 'washington state' : STATE_NAME[place.toUpperCase()].toLowerCase();
   const isZip = /^\d{5}$/.test(place);
   if (!isZip && place.replace(/[^a-z]/g, '').length < 3) place = '';
+  /* "taco bel" + Enter: "taco" found Taco Bell and the rest, "bel", was looked up as a town (an
+     empty map in Ohio, BUG-C08). What is left at the end of the text and only begins a word of the
+     chain's own name is the name being typed, not a place. "texas roadhouse texas" keeps Texas. */
+  if (place && !isZip && chains.length && normalise(raw).endsWith(place) && !(' ' + normalise(raw)).endsWith(' in ' + place)
+      && !/ (near|around|at) $/.test(' ' + normalise(raw).slice(0, -place.length)) && chains.some(k => new RegExp('(^| )' + place.replace(/[^a-z0-9 ]/g, '') + '[a-z]').test(normalise(k)))) place = '';
   return { chains: chains, net: net, place: place, here: here, anyCat: anyc, free: free, plug: plug, l2: l2, kw: kw, hwy: hwy, road: road };
 }
 
@@ -5165,7 +5172,9 @@ $('placeIn').addEventListener('keydown', async e => {
   if (p.here) {                          // "near me", "in my area", "around here"
     // ...keeping what they asked for: "ice cream near me" used to locate and forget it.
     const hp = p.chains.length ? null : detectPoiIntent(raw.replace(/\b(near|around|close to)\s+(me|here)\b|\bnearby\b|\bin my area\b/gi, ' ').trim());
-    locate('center', hp ? { thenPoi: hp } : {});
+    /* Refused, "starbucks near me" is "starbucks": the nearest to the time zone, not the national
+       list from Bellingham, WA (BUG-C11). silentDeny does that only with a chain on. */
+    locate('center', hp ? { thenPoi: hp } : { silentDeny: true });
     return;
   }
   if (!p.place) {
@@ -7696,14 +7705,25 @@ function syncUrl() {
      arrive ~1:55 pm
    then the drive's /trip/ guide when there is one, else this view (with its leaving time).
    A bare link with a generic preview was all a recipient got. */
-const tripEnd = (v, s) => /^-?\d+(\.\d+)?,\s*-?\d+(\.\d+)?$/.test(v.trim()) ? s.city : v.split(',')[0].trim();
+/* An end typed or found as coordinates ("Your location", a dropped pin) is named by the town it is
+   in: a town of ours within 3 miles of it, else "My location" for your own start. It used to be the
+   first charger's town on the route, so a drive from Santa Monica was "Pacific Palisades → Las
+   Vegas" (BUG-C16). Failing both, that charger's town, as before. */
+function tripEnd(v, s, mine) {
+  const m = v.trim().match(/^(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)$/);
+  if (!m) return v.split(',')[0].trim();
+  let best = null, bd = 3 * MI;
+  for (const p of PLACES) { const d = hav(+m[1], +m[2], p.lat, p.lon); if (d < bd) { bd = d; best = p; } }
+  // (Title-cased: a few AFDC towns are typed in lower case, "los Angeles".)
+  return best ? best.label.split(',')[0].replace(/(^|\s)[a-z]/g, c => c.toUpperCase()) : mine ? 'My location' : s.city;
+}
 function sharePlan() {
   const P = lastPlan;
   if (!route || route.hwy || !P || P.route !== route || !P.first) return null;
   const home = localAt(P.t0, tzOf(P.first)).dn;
   const at = (ms, s) => { const l = localAt(ms, tzOf(s)), n = l.dn - home;
     return clockLabel(l.min) + (n === 1 ? ' (next day)' : n > 1 ? ` (day ${n + 1})` : ''); };
-  const a = tripEnd($('fromIn').value, P.first), b = tripEnd($('toIn').value, P.last);
+  const a = tripEnd($('fromIn').value, P.first, routeFromMe), b = tripEnd($('toIn').value, P.last);
   const L = leaveOf(P.first), start = localAt(P.t0, tzOf(P.first)).min;
   const lines = [`${shortCity(a)} → ${shortCity(b)} · leaving ${leaveDayWords(L, P.first)}${clockLabel(start)}`];
   for (const p of P.picks) lines.push(`${at(p.ms, p.s)} ${(p.meal || 'break').toLowerCase()} in ${p.s.city}: ` +
@@ -7714,9 +7734,10 @@ function sharePlan() {
   if ((' ' + TRIP_PAGES + ' ').includes(' ' + sl + ' ') && sameAsTripPage(P, start)) url = `https://chargeandchew.com/trip/${sl}/?ref=share`;
   else {
     const u = new URL(shareUrl());
-    // The default leaving time is not in the address bar (it is worked out on opening); a plan
-    // that says "leaving 8:00 am" must open leaving 8:00 am.
-    if (L && !u.searchParams.get('leave')) u.searchParams.set('leave', hhmm(start));
+    /* The plan's own leaving time, always. The default is not in the address bar (it is worked
+       out on opening), and "now" is the SENDER's now: a plan that says "leaving 2:00 pm" opened at
+       5 pm leaving 5 pm, with other meals at other stops (BUG-C10). */
+    u.searchParams.set('leave', hhmm(start));
     // The day too: a friend opening "Wednesday 7 am" on Monday must see Wednesday's plan.
     if (L && L[1]) u.searchParams.set('day', isoOfDn(localAt(P.t0, tzOf(P.first)).dn));
     u.searchParams.set('ref', 'share');
@@ -7812,7 +7833,7 @@ function zoneAbbr(ms, tz) {
 function calEvents(onlyId) {
   const P = lastPlan;
   if (!route || route.hwy || !P || P.route !== route || !P.first || !P.picks.length) return null;
-  const a = tripEnd($('fromIn').value, P.first), b = tripEnd($('toIn').value, P.last), trip = slugOf(a) + '-to-' + slugOf(b);
+  const a = tripEnd($('fromIn').value, P.first, routeFromMe), b = tripEnd($('toIn').value, P.last), trip = slugOf(a) + '-to-' + slugOf(b);
   const L0 = localAt(P.t0, tzOf(P.first)), day = new Date(L0.dn * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
   // Back to this drive with this leaving time (the default one is not in the address bar).
   const link = new URL(shareUrl());
@@ -8254,7 +8275,14 @@ setTimeout(warmQueryRes, 1200);
 let boot = null;
 if (q.get('at')) {
   const [la, lo] = q.get('at').split(',').map(Number);
-  if (isFinite(la) && isFinite(lo)) boot = () => {
+  /* Only a spot where the chargers are (the US, as verify.py bounds the data): ?at=999,999 and
+     ?at=0,0 were kept, written back and showed an empty map with no word (BUG-C17). */
+  if (!(la > 18 && la < 72 && lo > -180 && lo < -60)) boot = () => {
+    const u = new URL(location.href); u.searchParams.delete('at'); u.searchParams.delete('r');
+    history.replaceState(null, '', u.pathname + u.search + u.hash);
+    toast('That link\u2019s spot is outside the US, where the chargers are: showing the whole map');
+  };
+  else boot = () => {
     setCenter(la, lo, 'Shared spot', 'pin'); reverseName(la, lo); fitToCenter();
     if (q.get('poi')) runLivePoi(intentFromTerm(q.get('poi')));
   };
@@ -8274,7 +8302,7 @@ if (q.get('from') && q.get('to')) {
   $('fromIn').value = fromMe ? '' : q.get('from'); $('toIn').value = q.get('to');
   // A shared "route + ice cream" link has to rebuild both halves, in that order.
   const bootPoi = q.get('poi') ? intentFromTerm(q.get('poi')) : null;
-  boot = fromMe ? () => locate('route', { thenRoute: bootPoi ? { poi: bootPoi } : {} })
+  boot = fromMe ? () => locate('route', { thenRoute: bootPoi ? { poi: bootPoi } : {}, focusFrom: true })
     : () => runRoute(bootPoi ? { poi: bootPoi } : {});
 }
 /* ?stop=<id> opens that stop's panel: the home-screen widget shows one stop, and tapping it

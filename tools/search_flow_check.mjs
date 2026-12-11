@@ -40,8 +40,19 @@ const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
 const fnvSrc = html.slice(html.indexOf('function fnv(body, seed) {'), html.indexOf('\n}\n', html.indexOf('function fnv(body, seed) {')) + 3);
 const trip = JSON.parse(readFileSync(join(ROOT, 'data', 'trips.json'), 'utf8'))['Los Angeles, CA -> Las Vegas, NV'];
 const A = `${(+trip.alat).toFixed(4)},${(+trip.alon).toFixed(4)}`, B = `${(+trip.blat).toFixed(4)},${(+trip.blon).toFixed(4)}`;
-const ROUTE = `${fnvSrc}; (() => { const rk = ${JSON.stringify(A + ',' + B)};
+const seedRoute = a => `${fnvSrc}; (() => { const rk = ${JSON.stringify(a + ',' + B)};
   localStorage.setItem('cc_rte_' + fnv(rk, 2166136261), JSON.stringify({ t: Date.now(), s: fnv(rk, 991), d: ${JSON.stringify({ v: trip.pts, mi: +trip.mi, hr: +trip.hr })} })); })();`;
+const ROUTE = seedRoute(A);
+/* The same road from "Your location" in Santa Monica (the start is the position to 3 decimals):
+   the first charger on it is in Los Angeles, so the share text must not take its town. */
+const ME = [34.019, -118.491];
+const ROUTE_ME = seedRoute(`${ME[0].toFixed(4)},${ME[1].toFixed(4)}`);
+// Tap Share with the system share sheet stubbed: what it would send.
+const SHARE = `(async () => { let got = null; navigator.share = async d => { got = d; };
+  const w = window.innerWidth; Object.defineProperty(window, 'innerWidth', { value: 400, configurable: true });
+  document.getElementById('shareBtn').click(); await new Promise(r => setTimeout(r, 300));
+  Object.defineProperty(window, 'innerWidth', { value: w, configurable: true });
+  return got && { first: (got.text || '').split('\\n')[0], url: got.url, firstStop: (got.text || '').split('\\n')[1] }; })()`;
 
 /* [name, { geo, at, path, seed }, steps]; a step is ['search text'] (typed + Enter, then 2.5 s),
    or [ms, expression, check(value) -> '' or why]. */
@@ -75,6 +86,26 @@ const CASES = [
       v => { const slow = v.filter(x => x[0] === 50), fast = v.filter(x => x[0] >= 250);
         return slow.length && fast.length && slow.every(x => x[1] >= 60 && x[1] <= 75) && fast.every(x => x[1] >= 20 && x[1] <= 26)
           ? '' : `charge minutes [kW, min]: 50 kW ${JSON.stringify(slow.slice(0, 5))}, 250+ kW ${JSON.stringify(fast.slice(0, 5))} (want 60-75 and 20-26)`; }]]],
+  // ── BUG-C08: a chain half typed + Enter is the chain, not a town named after the rest ──
+  ['partial chain: "taco bel"', {}, [['taco bel'], [0, ST, v => v.chains.includes('Taco Bell') && !v.center && v.n > 0 && v.sts[0] === 'CA'
+    ? '' : `"taco bel": ${JSON.stringify(v)} (want Taco Bell nearest the time zone, no place)`]]],
+  // ── BUG-C10: a plan leaving now is sent with its leaving time (and BUG-C16: named by its start) ──
+  ['share: a leave-now plan pins leave=', { at: '2026-12-10T14:00:00-08:00', seed: ROUTE, path: `/?from=${A}&to=${B}&nosw=1&c=5&chain=Taco%20Bell` }, [
+    [2500, SHARE, v => v && /[?&]leave=1400(&|$)/.test(v.url) && !/[?&]day=/.test(v.url) && /leaving 2:00 pm$/.test(v.first)
+      ? '' : `shared ${JSON.stringify(v)} (want leave=1400 in the link, leaving 2:00 pm)`]]],
+  ['share: from Your location, named by where it starts', { at: '2026-12-10T14:00:00-08:00', geo: ME, seed: ROUTE_ME, path: `/?from=me&to=${B}&nosw=1&c=5` }, [
+    [3500, SHARE, v => v && /^Santa Monica → Las Vegas · /.test(v.first) ? '' : `shared ${JSON.stringify(v)} (want "Santa Monica → Las Vegas", the start's town)`]]],
+  // ── BUG-C11: "X near me" with the location refused is "X": nearest the time zone ──
+  ['near me refused: "starbucks near me"', {}, [['starbucks near me'], [0, ST, v => v.chains.includes('Starbucks') && has(v, /nearest your time zone/)
+    && v.sts.length && v.sts.every(s => s === 'CA') ? '' : `refused "starbucks near me": ${JSON.stringify(v)} (want Starbucks nearest the time zone, CA)`]]],
+  ['near me refused: "chargers near me" still says so', {}, [['chargers near me'], [0, ST, v => has(v, /Location blocked/) ? '' : JSON.stringify(v.toasts)]]],
+  // ── BUG-C12: a from=me link with the location refused asks for the start, on a phone too ──
+  ['from=me refused: toast and From focused (phone)', { touch: true, path: '/?from=me&to=Las%20Vegas%2C%20NV&nosw=1' }, [
+    [800, ST, v => has(v, /Type where you.re starting from/) && v.focus === 'fromIn' && v.to === 'Las Vegas, NV' ? '' : `from=me refused: ${JSON.stringify(v)}`]]],
+  // ── BUG-C17: a link's spot outside the US is refused with a word, not kept as an empty map ──
+  ...['999,999', '0,0', 'abc', '34.05'].map(at => [`?at=${at} refused`, { path: `/?at=${at}&r=50&nosw=1` }, [
+    [0, ST, v => !v.center && !/[?&](at|r)=/.test(v.url) && has(v, /outside the US/) && v.n > 1000 ? '' : `?at=${at}: ${JSON.stringify({ c: v.center, url: v.url, toasts: v.toasts, n: v.n })}`]]]),
+  ['?at= in the US still opens there', { path: '/?at=34.05,-118.24&r=10&nosw=1' }, [[0, ST, v => v.center && /at=34\.05/.test(v.url) && !has(v, /outside/) ? '' : JSON.stringify(v)]]],
   // ── UI-56: the empty state names the chain, it does not print its markup ──
   ['empty state: no raw HTML', { path: "/?at=44.80,-68.77&chain=Buc-ee's&nosw=1" }, [[0, ST, v => v.empty && /Buc-ee/.test(v.empty) && !/[<>]|&lt;|aria-hidden/.test(v.empty) ? '' : `empty state: ${JSON.stringify(v.empty)}`]]],
 ];

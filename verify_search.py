@@ -500,6 +500,12 @@ CASES = [
     # ...and places named like one stay places.
     ("orlando to christmas fl",           dict(trip="Orlando|Christmas, FL", when=None)),
     ("la to vegas 13/40",                 dict(when=None)),
+    # A chain half typed is the chain, not a town: "taco bel" looked up "bel" in Ohio (C08).
+    ("taco bel",                          dict(chains=["Taco Bell"], place="")),
+    ("chick fil",                         dict(place="")),
+    ("taco bell bellflower",              dict(chains=["Taco Bell"], place="bellflower")),
+    ("taco bell in bel air",              dict(chains=["Taco Bell"], place="bel air")),
+    ("starbucks in star",                 dict(chains=["Starbucks"], place="star")),
 ]
 
 
