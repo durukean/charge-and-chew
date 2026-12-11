@@ -3128,6 +3128,12 @@ check(_live("$('placeIn').placeholder = innerWidth < 360 ? 'Chain, place or trip
       "the search placeholder is cut mid-word at 320 again (UI-73)")
 check(_live("row.classList.toggle('scrolled', row.scrollLeft > 2);"), "a scrolled chip row shows a sliver of the chip before (UI-75)")
 
+# ---- Batch G (layout) ----
+# UI-68: a fit may stop above the map's button column instead of beside it -- on phones only.
+check(_live("if (!wideLayout() && ctlW && ctlH) {")
+      and _live("if (zoomFor(above) > zoomFor(o) && (!maxZoom || zoomFor(o) < maxZoom)) o = above;"),
+      "a phone fit keeps clear of the button column only by its side again (UI-68: the lower 48 drawn 62% wide), or the sidebar map does it too")
+
 print(f"checked data.js, {len(pages)} pages, sitemap, assets")
 for w in warn:   # on the runner, an annotation on the run's page, not a line in a long log
     print(f"::warning::{w}" if os.environ.get("GITHUB_ACTIONS") else f"  WARN  {w}")

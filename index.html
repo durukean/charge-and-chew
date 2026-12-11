@@ -8129,8 +8129,20 @@ function settleFit(getBounds, padding, maxZoom, tries = 0) {
       const ctl = document.querySelector('.mapctl');
       const cb = ctl ? ctl.getBoundingClientRect() : null;
       const ctlW = cb && cb.width ? Math.max(0, Math.round(mapBox.right - cb.left)) : 0;
-      const o = { paddingTopLeft: [padding[0], padding[1] + ovH],
-                  paddingBottomRight: [Math.max(padding[0], ctlW + 6), padding[1]], animate: false };
+      let o = { paddingTopLeft: [padding[0], padding[1] + ovH],
+                paddingBottomRight: [Math.max(padding[0], ctlW + 6), padding[1]], animate: false };
+      /* The column only covers the map's bottom-right corner, so keeping clear of it can also
+         mean stopping above it. Whichever draws the frame larger wins. Reserving the side on a
+         375 px phone cost the national view a half step: the lower 48 drawn 233 px wide, with
+         Mexico and Bogota filling the map under it (UI-68). Above the column it is 330. Phones
+         only: beside the sidebar the column is four buttons tall, and stopping above it pushed
+         LA -> Vegas into the map's top corner. */
+      const ctlH = cb && cb.height ? Math.max(0, Math.round(mapBox.bottom - cb.top)) : 0;
+      if (!wideLayout() && ctlW && ctlH) {
+        const above = { paddingTopLeft: o.paddingTopLeft, paddingBottomRight: [padding[0], Math.max(padding[1], ctlH + 6)], animate: false };
+        const zoomFor = p => map.getBoundsZoom(b, false, L.point(p.paddingTopLeft).add(p.paddingBottomRight));
+        if (zoomFor(above) > zoomFor(o) && (!maxZoom || zoomFor(o) < maxZoom)) o = above;
+      }
       if (maxZoom) o.maxZoom = maxZoom;
       try { map.fitBounds(b, o); if (lastFit && lastFit.getBounds === getBounds) lastFit.done = true; return; }
       catch (e) { /* transient sizing race */ }
@@ -8601,7 +8613,7 @@ if (matchMedia('(display-mode: standalone)').matches || q.get('src') === 'pwa') 
 if (!navigator.onLine) track('offline-use');
 
 /* The shell this page belongs to: sw.js's VERSION (verify.py keeps the two equal). */
-const SW_VER = 'cc-v61';
+const SW_VER = 'cc-v62';
 if ('serviceWorker' in navigator && q.get('nosw') !== '1' && !NATIVE) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').then(reg => {

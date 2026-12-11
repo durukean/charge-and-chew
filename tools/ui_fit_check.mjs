@@ -59,9 +59,24 @@ const PAST = sel => `(() => { const c = document.querySelector('${sel}'); if (!c
   return [...c.querySelectorAll('*')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.right > cb.right + 1 || b.left < cb.left - 1); })
     .map(e => (e.id || e.className || e.tagName) + ': ' + e.textContent.trim().slice(0, 24)); })()`;
 
+/* The lower 48 as drawn (UI-68): its share of the map's width, wholly inside the map below the
+   floating search bar, and clear of the map's button column in the bottom-right corner. */
+const US_FIT = `(() => { const m = window.__ccMap, mb = m.getContainer().getBoundingClientRect();
+  const a = m.latLngToContainerPoint([49, -124.7]), b = m.latLngToContainerPoint([25, -67]);
+  const top = document.getElementById('app').classList.contains('phone') ? document.getElementById('overlayTop').getBoundingClientRect().bottom - mb.top : 0;
+  const c = document.querySelector('.mapctl').getBoundingClientRect();
+  return { w: +((b.x - a.x) / mb.width).toFixed(2), inside: a.x >= 0 && b.x <= mb.width && a.y >= top - 1 && b.y <= mb.height,
+    clear: !c.width || b.x <= c.left - mb.left || b.y <= c.top - mb.top, z: m.getZoom(), box: [a.x, a.y, b.x, b.y].map(Math.round) }; })()`;
 const BIG = [150, 200, 310];
 /* [name, options, steps]: a step is [ms to wait, expression, check(value) -> '' or why]. */
 const CASES = [
+  // UI-68: the national view frames the lower 48, not Mexico and Colombia. On a 375 px phone it
+  // was drawn 62% of the map's width (zoom 2.5) to keep clear of the button column at its side.
+  ...[[375, 812, 0.8, 'dark'], [768, 1024, 0.8], [1024, 768, 0.7], [1280, 800, 0.7]].map(([w, h, min, theme]) =>
+    [`national fit ${w}x${h}: IHOP`, { w, h, desktop: w >= 1024, theme, path: '/?chain=IHOP&nosw=1', seed: `localStorage.setItem('cc_hero', '0');` }, [
+      [2500, US_FIT, v => v.w >= min && v.inside && v.clear ? '' : `lower 48 ${JSON.stringify(v)} (want width >= ${min}, inside, clear of the buttons)`]]]),
+  ['national fit 375x812: no location', { seed: `localStorage.setItem('cc_hero', '0');` }, [
+    [2500, US_FIT, v => v.w >= 0.8 && v.inside && v.clear ? '' : `lower 48 ${JSON.stringify(v)} (want width >= 0.8, inside, clear of the buttons)`]]],
   // UI-58/59: food before the set-up line; speed, stalls and 24h on one line; the network under it.
   ['stop card 320x568: a place shows', { w: 320, h: 568, path: '/?stop=102008&nosw=1' }, [
     [1500, CARD, v => v && v.shown >= 1 && v.name && v.foodFirst && v.line1 && v.netBelow ? '' : `card ${JSON.stringify(v)}`]]],
