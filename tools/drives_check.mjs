@@ -116,6 +116,8 @@ const CASES = [
     const v = await T.ev(`({ skip: document.querySelector('.skip').getBoundingClientRect().bottom, over: [...document.querySelectorAll('.carask, .carask *, .bcal *, .brk .bp *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(e => e.textContent.slice(0, 30)) })`);
     if (v.skip > 0) return `"Skip to search" shows ${Math.round(v.skip)} px at the top of the screen`;
     if (v.over.length) return 'past the edge: ' + v.over.join(' | ');
+    const star = await T.ev(`(() => { const b = document.querySelector('.row .star'), r = document.createRange(); r.selectNodeContents(b); const g = r.getBoundingClientRect(), l = document.getElementById('list').getBoundingClientRect(); return { w: Math.round(g.width), past: Math.round(g.right - l.right) }; })()`);
+    if (star.w > 48 || star.past > 0) return `the save star is cut off: ${JSON.stringify(star)}`;
     await T.ev(`document.querySelector('.skip').focus()`); await sleep(300);
     return await T.ev(`document.querySelector('.skip').getBoundingClientRect().top >= 0`) ? '' : 'focused, the skip link stays hidden'; }],
   ['a meal near you, at meal hours only', async T => {

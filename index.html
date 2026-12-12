@@ -1223,6 +1223,8 @@ html.bigtext .heroex,html.bigtext .herogrid{grid-template-columns:minmax(0,1fr)}
 /* The map keeps its own size (1.1.3 simulator pass at the largest size, 2026-12-11): the cluster
    counts grew past their discs into each other ("2.3k" over "1.0k") and the four-line credit
    covered a third of the map. Text on the map is a label, not something to read at length. */
+/* The save star grows with the text up to its own 48 px button, not past the row's edge. */
+html.bigtext .row .star{-webkit-text-size-adjust:100%;text-size-adjust:100%;font-size:min(36px,calc(18px * var(--tsa,1.5)));line-height:1;padding-top:2px}
 html.bigtext .clus,html.bigtext .poi-div,html.bigtext .leaflet-control-attribution{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html.bigtext .heroex button{white-space:normal;padding-top:6px;padding-bottom:6px}
 html.bigtext .heropick>span:nth-child(2),html.bigtext .heropick .c,html.bigtext .heropick .nw{white-space:normal;overflow-wrap:anywhere}
@@ -8888,7 +8890,7 @@ if (matchMedia('(display-mode: standalone)').matches || q.get('src') === 'pwa') 
 if (!navigator.onLine) track('offline-use');
 
 /* The shell this page belongs to: sw.js's VERSION (verify.py keeps the two equal). */
-const SW_VER = 'cc-v67';
+const SW_VER = 'cc-v68';
 if ('serviceWorker' in navigator && q.get('nosw') !== '1' && !NATIVE) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').then(reg => {
