@@ -110,6 +110,14 @@ const CASES = [
     for (let i = 0; i < 40 && !await T.ev(`document.getElementById('hero').classList.contains('show')`); i++) await sleep(150);
     const s = await T.ev(`document.getElementById('heroEx').textContent`); if (!/^Your drives/.test(s)) return `the card says "${s}"`;
     await T.ev(`document.querySelector('#heroEx [data-mine]').click()`); await T.plan(); return ''; }],
+  ['largest text: the new rows fit, no skip link showing', async T => {
+    await T.clock(`document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.webkitTextSizeAdjust = '310%'; document.documentElement.classList.add('bigtext'); });`);
+    await T.open(url(LV)); await T.plan();
+    const v = await T.ev(`({ skip: document.querySelector('.skip').getBoundingClientRect().bottom, over: [...document.querySelectorAll('.carask, .carask *, .bcal *, .brk .bp *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(e => e.textContent.slice(0, 30)) })`);
+    if (v.skip > 0) return `"Skip to search" shows ${Math.round(v.skip)} px at the top of the screen`;
+    if (v.over.length) return 'past the edge: ' + v.over.join(' | ');
+    await T.ev(`document.querySelector('.skip').focus()`); await sleep(300);
+    return await T.ev(`document.querySelector('.skip').getBoundingClientRect().top >= 0`) ? '' : 'focused, the skip link stays hidden'; }],
   ['a meal near you, at meal hours only', async T => {
     const at = (h, m) => `(() => { const RD = Date, off = new RD(2026, 11, 9, ${h}, ${m}).getTime() - RD.now(); class D extends RD { constructor(...a) { if (a.length) super(...a); else super(RD.now() + off); } static now() { return RD.now() + off; } } window.Date = D; })();`;
     const SM = [34.0195, -118.4912], READ = `[...document.querySelectorAll('.mealnow .brk')].map(b => ({ id: +b.dataset.brk, k: b.dataset.k }))`;

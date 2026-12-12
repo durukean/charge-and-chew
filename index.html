@@ -1172,9 +1172,9 @@ small.xh{font-style:normal;font-size:var(--fs-2xs);font-weight:700;letter-spacin
   font-size:var(--fs-s);font-weight:700;text-align:center;padding:calc(env(safe-area-inset-top) + 6px) 10px 6px}
 #offlineBar[hidden]{display:none}
 /* Skip link: off-screen until focused, then on top of everything. */
-.skip{position:fixed;left:12px;top:-60px;z-index:6000;padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--ink-on);
+.skip{position:fixed;left:12px;top:0;transform:translateY(calc(-100% - 12px));z-index:6000;padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--ink-on);
   font:700 var(--fs-body) var(--sans);text-decoration:none}
-.skip:focus{top:calc(env(safe-area-inset-top) + 10px)}
+.skip:focus{top:calc(env(safe-area-inset-top) + 10px);transform:none}
 body.offline .overlay-top{padding-top:calc(env(safe-area-inset-top) + 40px)}
 /* iOS Larger Text past ~120% (html.bigtext, set by the app shell with -webkit-text-size-adjust):
    the text grows and the layout keeps its width, so nothing may have a fixed height and the food
@@ -8888,7 +8888,7 @@ if (matchMedia('(display-mode: standalone)').matches || q.get('src') === 'pwa') 
 if (!navigator.onLine) track('offline-use');
 
 /* The shell this page belongs to: sw.js's VERSION (verify.py keeps the two equal). */
-const SW_VER = 'cc-v66';
+const SW_VER = 'cc-v67';
 if ('serviceWorker' in navigator && q.get('nosw') !== '1' && !NATIVE) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').then(reg => {
