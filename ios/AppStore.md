@@ -5,7 +5,8 @@ released 2026-10-20; 1.0.7 (build 36) released 2026-10-22; **1.0.8** (build 39, 
 fixes) approved 2026-10-26 and never released: it is folded into **1.1.0** (build 45, READY_FOR_SALE).
 **1.1.1** (build 46) released automatically after approval and was live 2026-11-28.
 **1.1.2** (build 47) is **live**, released 2026-11-29. **1.1.3** (build 48) was
-approved 2026-12-11 and never released: the user chose to fold it into **1.1.4** (build 49). The old-design preview video is gone and still needs re-recording in
+approved 2026-12-11 and never released: the user chose to fold it into **1.1.4** (build 49), submitted
+2026-12-12 and waiting for review (MANUAL release). The old-design preview video is gone and still needs re-recording in
 the new design.
 
 **Name** (30): `Charge & Chew: EV Stops`
@@ -18,7 +19,11 @@ the new design.
 
 Everything in 1.1.3 (below, never released) plus the web work of 2026-12-11 evening: plans that fit
 the car, recent and saved drives, meals near you, the privacy fixes, and the largest-text fixes.
-No Swift change. Release is MANUAL: do not release until the user says "release".
+No Swift change. Submitted 2026-12-12: 1.1.3's release was cancelled in the App Store Connect web UI
+and its version record renamed. Version `f9a66dac-4a31-49e3-813d-ea99ed685199`, build
+`8d391e37-433e-494a-bef4-20993ce94674`, reviewSubmission `17ed0f4a-0d35-4885-9d84-8ab19ecfa2a8`.
+Release is MANUAL: do not release until the user says "release"
+(`POST /v1/appStoreVersionReleaseRequests`).
 
 **Promotional text:** unchanged (the everyday line). **Keywords, screenshots, age rating:** unchanged.
 
