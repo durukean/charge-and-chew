@@ -1823,7 +1823,7 @@ PRIVACY_BODY = """<h1>Privacy</h1>
 <p class="lead">Charge &amp; Chew has no accounts, no sign-in and no advertising. Here is exactly what
 happens with your data, on the website and in the iOS app.</p>
 <h2>Your location</h2>
-<p>Used only when you tap the locate button, to center the map on you. It is never sent to us.
+<p>Used when the app opens (if you allow it) and when you tap the locate button, to center the map on you or start a drive where you are. It is never sent to us.
 Some of it reaches the map services the app needs, none of which is ours: a town-level position
 (rounded to about a kilometre) goes to <a href="https://nominatim.openstreetmap.org">OpenStreetMap's
 Nominatim</a> to put a place name on the area; your start and destination go to the
@@ -1831,22 +1831,23 @@ Nominatim</a> to put a place name on the area; your start and destination go to 
 lookups reveal the area you are looking at to the services listed below. Deny location and
 everything still works by searching a city or pressing on the map.</p>
 <h2>What we keep on your device</h2>
-<p>Saved stops, your car, theme and filter choices, and the last area you looked at — in your
+<p>Saved stops, your recent and saved drives (a drive from your location is kept without the
+location itself), your car, theme and filter choices, and the last area you looked at — in your
 browser's local storage, or the app's. Nothing is sent to us. Clearing site data, or deleting the
 app, removes all of it.</p>
 <h2>Analytics</h2>
 <p>We count page views with <a href="https://www.goatcounter.com">GoatCounter</a>, which is
 open-source and privacy-first: no cookies, no personal data, no cross-site tracking. It tells us
-roughly how many people used the site and which pages, and nothing about who you are.</p>
+roughly how many people used the site, which pages and which features, and nothing about who you are.</p>
 <h2>Other services the app talks to</h2>
 <p>Map tiles from Esri; charger data from the US DOE / NREL Alternative Fuel Stations database (bundled, refreshed
-monthly); chain and shop locations from OpenStreetMap, including live lookups through its Overpass
+weekly); chain and shop locations from OpenStreetMap, including live lookups through its Overpass
 service. Tapping a place or "Directions" opens Google Maps or Apple Maps, which are governed by
 their own policies.</p>
 <h2>Contact</h2>
 <p>Questions or a deletion request (there is nothing on our side to delete, but ask anyway):
 <a href="mailto:chargeandchew@gmail.com">chargeandchew@gmail.com</a>.</p>
-<p class="stats">Last updated 2026-11-12.</p>"""
+<p class="stats">Last updated 2026-12-11.</p>"""
 page("privacy/index.html", "Privacy", "What Charge & Chew does with your data: no accounts, no ads, your location is never sent to us, anonymous page counts only.", PRIVACY_BODY, "privacy/")
 add("privacy/index.html")
 

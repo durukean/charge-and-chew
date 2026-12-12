@@ -358,7 +358,7 @@ check("const mileAt = new Map();" in _html and 'class="idx mi"' in _html,
       "route rows lost their mile markers")
 # A route says where its longest charger gap is (geography, never a charging plan).
 # On a drive with a breaks card the gap is a row in it, at its mile (2026-11-10); otherwise a note.
-check("$('list').innerHTML = pr + (bc || gapNote()) + head + rows.map(" in _html and "function gapNote()" in _html
+check("$('list').innerHTML = pr + (bc || gapNote() || mealCard(vis)) + head + rows.map(" in _html and "function gapNote()" in _html
       and "const gap = chargerGap();" in _html[_html.index("function breaksCard("):_html.index("function gapNote()")]
       and 'class="brk gap" role="note"' in _html,
       "route lists no longer flag the longest stretch without a fast charger")
@@ -1480,7 +1480,7 @@ check("if (!next) break;\n      had.add(next.key); picks.push(next); last = next
       and "if (pick) { picks.push(pick); last = pick.mi; extra += DWELL_BREAK; }" in _bp,
       "suggested breaks no longer count the time spent at earlier stops")
 # Night breaks go somewhere likely open: Starbucks at 2:35 am on LA -> New York leaving at 9 pm.
-check("const sc = [off, shut, slow, far, -Math.min(s.kw || 0, 350)" in _bp and "keys.filter(x => LATE.has(x))" in _bp
+check("const sc = [off, shut, slow, far, plugRank(s), -Math.min(planKw(s), 350)" in _bp and "keys.filter(x => LATE.has(x))" in _bp
       and "if (lk) { k = lk; w = lw; } else shut = s.h24 ? 1 : 2;" in _bp,
       "breaks between 10 pm and 6 am no longer prefer late-night chains or 24-hour sites")
 check("const arrive = t0 + route.hr * 3600000 + picks.reduce((a, p) => a + dwellOf(p), 0) * 60000;" in _html,
@@ -1540,8 +1540,8 @@ check("route && !route.hwy && typeof leavePick === 'number' ? p.set('leave', hhm
 
 # A break opens its stop even when the stop has no list row (only LIST_MAX render): LA -> New
 # York had 17 of 23 break buttons doing nothing. tools/breaks_check.mjs taps every one.
-_bk = _html[_html.index("querySelectorAll('[data-brk]').forEach("):][:520]
-check("track('break-pick'); flyToStop(s, e.detail === 0);" in _bk and ".row[data-id" not in _bk,
+_bk = _html[_html.index("querySelectorAll('[data-brk]').forEach("):][:620]
+check("else track('break-pick');\n    flyToStop(s, e.detail === 0);" in _bk and ".row[data-id" not in _bk,
       "a suggested break looks its stop up by list row again (dead buttons past the first 300 rows)")
 
 # Dealership lots list after the public stations, under their own heading (not on a route).
@@ -1903,7 +1903,7 @@ check(_live("if ((' ' + TRIP_PAGES + ' ').includes(' ' + sl + ' ') && sameAsTrip
 check(_live("const FIRST_RUN = (() => { for (let i = 0; i < localStorage.length; i++) if (/^cc_/.test(localStorage.key(i) || '')) return false; return true; })();")
       and _live("if (FIRST_RUN) localStorage.setItem('cc_planrow', '1');")
       and _live("const pr = planRowOn() && center && center.kind === 'me' && !route && !CAR")
-      and _live("$('list').innerHTML = pr + (bc || gapNote()) + head + rows.map((s, i) => {")
+      and _live("$('list').innerHTML = pr + (bc || gapNote() || mealCard(vis)) + head + rows.map((s, i) => {")
       and _live("pg.onclick = () => { localStorage.setItem('cc_planrow', '0'); track('plan-row'); showHero();")
       and _live("$('planRowX').onclick = () => { localStorage.setItem('cc_planrow', '0'); track('plan-row', 'hide'); render(); };")
       and _live("if (route && planRowOn()) localStorage.setItem('cc_planrow', '0');"),
@@ -2071,8 +2071,8 @@ import planner as _pl15
 _bk = _html[_html.index("const target = last + gap / (n + 1)"):_html.index("if (pick) { picks.push(pick);")]
 _pk = open(os.path.join(HERE, "planner.py")).read()
 _an = os.path.join(HERE, "trip", "atlanta-to-nashville", "index.html")
-check(re.search(r"(?m)^\s*const slow = \(s\.kw \|\| 0\) < 100 \? 1 : 0, off = d > span \? d \+ \(xh \+ slow\) \* 10 / perMin : 0;$", _bk)
-      and re.search(r"(?m)^\s*const sc = \[off, shut, slow, far, -Math\.min\(s\.kw \|\| 0, 350\),", _bk)
+check(re.search(r"(?m)^\s*const slow = planKw\(s\) < 100 \? 1 : 0, off = d > span \? d \+ \(xh \+ slow\) \* 10 / perMin : 0;$", _bk)
+      and re.search(r"(?m)^\s*const sc = \[off, shut, slow, far, plugRank\(s\), -Math\.min\(planKw\(s\), 350\),", _bk)
       and re.search(r"(?m)^\s*off = d \+ \(xh \+ slow\) \* 10 / per_min if d > span else 0$", _pk)
       and re.search(r"(?m)^\s*sc = \[off, shut, slow, far, -min\(kw, 350\),$", _pk)
       and os.path.exists(_an) and (lambda t: "stop=367755" in t and "stop=473664" not in t)(open(_an).read().split('<table class="trip plan">')[1].split("</table>")[0]),
@@ -2218,7 +2218,7 @@ console.log(f.length ? f.join("\n") : "OK " + n);"""], capture_output=True, text
     check(_r9.stdout.strip().startswith("OK"), "localAt's cached offsets disagree with Intl:\n  " + (_r9.stdout + _r9.stderr).strip()[:500])
 check("const picks = breakPicksOnce(vis);" in _html
       and "if (pickMemo && pickMemo.route === route && pickMemo.key === key) return pickMemo.picks;" in _html
-      and "const key = [h, String(leavePick), leaveDay, chainSig(), Math.floor(Date.now() / 60000)].join('|');" in _html,
+      and "const key = [h, String(leavePick), leaveDay, car, chainSig(), Math.floor(Date.now() / 60000)].join('|');" in _html,
       "the plan is worked out on every render again, or its memo ignores the leaving time, day, chains or minute")
 check("for (const [re, key] of chainRes()) {" in _html and "for (const [re, val] of netRes()) {" in _html
       and _live("setTimeout(warmQueryRes, 1200);") and "new RegExp('(^|\\\\s)' + word" not in _html[_html.index("function parseQuery(raw) {"):],
@@ -2546,7 +2546,7 @@ const walkTo = (s, k, v) => v[0] * 10; const arriveMs = s => s.plan == null ? nu
 const localAt = () => ({ min: MIN }); const tzOf = () => 'America/Los_Angeles';
 const clockLabel = m => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-const document = { addEventListener() {} };
+const document = { addEventListener() {} }; const plugSig = () => null;
 """ + _SIG + r"""
 const f = [], t = (c, msg) => { if (!c) f.push(msg); };
 MATCH[1] = { "Chipotle": [10, 0], "Taco Bell": [20, 0] };     // a late chain at 200 m
@@ -2686,7 +2686,7 @@ const walkTo = (s, k, v) => v[0] * 10; const arriveMs = () => null;
 const localAt = () => ({ min: MIN }); const tzOf = () => 'America/Chicago';
 const walkMin = m => Math.max(1, Math.round(m / 80));
 const clockLabel = m => String(m); const esc = t => String(t).replace(/"/g, '&quot;');
-const document = { addEventListener() {} };
+const document = { addEventListener() {} }; const plugSig = () => null;
 """
 check("restroomSig(s, w)" in _SIG[_SIG.index("function cardSigs(s) {"):_SIG.index("function brkSigs(")]
       and "|| restroomSig(s, w) || (late && late.tag ? late : null) || (F.kids ? kidsSig(s) : null);" in _SIG
@@ -2750,11 +2750,31 @@ F.kids = 1; t(/^<span class="sig kids"[^>]*><svg[^]*?<\/svg><span>playground 3 m
 console.log(f.length ? f.join("\n") : "OK");"""], capture_output=True, text=True)
     check(_kd.stdout.strip() == "OK", "the playground signal says the wrong thing:\n  " + (_kd.stdout + _kd.stderr).strip()[:700])
 
+# ---- The plan and the car, and your drives (2026-12-11) ----
+# tools/drives_check.mjs runs both in the app; these hold the call sites it depends on.
+check(_live("const plugRank = s => !carInfo() || compat(s) === 'native' ? 0 : 1;")
+      and "planKw(s) < 100 ? 1 : 0, plugRank(s)," in _html
+      and _live("const cands = vis.filter(s => s.lvl !== 2 && route.mileAt.has(s.id) && (!carInfo() || compat(s)));")
+      and "leaveDay, car, chainSig()," in _html,
+      "the plan no longer takes the car into account (plugRank, or the car missing from the plan's memo key)")
+check("out = [plugSig(s)].filter(Boolean);" in _html and "<small>${esc(netShort(s))}</small>" in _html,
+      "a plan row no longer names its network or says when the car needs an adapter")
+check(_live("if (LATLON.test(ends.f) && routeFromMe) ends.f = 'me';")
+      and _live("driveNow = LATLON.test(ends.f) || LATLON.test(ends.t) ? null : ends;"),
+      "a drive from your location could be saved with its coordinates")
+
+# The privacy page's promises, kept by the code: no search term in an event, and what is stored.
+check(_live("track('suggestion', SUGGESTIONS.some(x => x.q === q) ? q : 'typed');"),
+      "a place picked while typing is sent to analytics (the app promises never to send a search)")
+_pv = open(os.path.join(HERE, "privacy", "index.html")).read()
+check("saved drives" in _pv and "Used only when you tap the locate button" not in _pv,
+      "the privacy page leaves out saved drives, or says location is asked for only on a tap")
+
 # ---- Across the highway (batch 8) [B8-H] ----
 check(re.search(r"const sc = \[off > 75 \? 2 : off > 45 \? 1 : 0, farWalk\(s, k, w\) \? 1 : 0,", _html) is not None
       and "const far = farWalk(s, k, w) ? 1 : 0, xh = s.xh && s.xh.indexOf(k) >= 0 ? 1 : 0, d = Math.abs(mi - target);" in _html
-      and "const sc = [off, shut, slow, far, -Math.min(s.kw || 0, 350)," in _html
-      and "const sc = [s.lvl === 2 ? 1 : 0, k ? 0 : 1, kw < 100 ? 1 : 0, farWalk(s, k, w) ? 1 : 0," in _html,
+      and "const sc = [off, shut, slow, far, plugRank(s), -Math.min(planKw(s), 350)," in _html
+      and "const sc = [s.lvl === 2 ? 1 : 0, k ? 0 : 1, kw < 100 ? 1 : 0, farWalk(s, k, w) ? 1 : 0, plugRank(s)," in _html,
       "meals, breaks or the route list rank a walk across a highway as a short one again (farWalk)")
 check("<i>${walkMin(walkTo(s, k, v))} min</i>${xhAll ? '' : xhMark(s, k)}</span>" in _html
       and "|| (xhAll && { kind: 'xh', n: 1, tag: 'across hwy', why: XH_WHY })" in _html
@@ -2817,8 +2837,8 @@ check(_near_xh > 0 or not any("xh" in s for s in D["sites"]), "no /near/ page ma
 # the real tzOf/localAt/clockLabel) checks CRLF, folding at 75 octets, TEXT escaping, UTC times on
 # a drive that crosses from Mountain into Central time, the 5-minute clock, and UID stability.
 check(re.search(r"(?m)^  const calB = picks\.length && calOk\(\) \? `<button type=\"button\" class=\"calbtn\" data-cal=\"all\"", _html) is not None
-      and _live("const cal = picks.length ? `<div class=\"bcal\"><button type=\"button\" class=\"calbtn\" data-send=\"plan\">${SEND_ICON}Send plan</button>${calB}</div>` : '';")
-      and "<span>arrive ~${when(arrive, last).slice(0, 2).filter(Boolean).join(' · ')}</span></div>` + body + cal + '</div>';" in _html,
+      and _live("const cal = picks.length ? `<div class=\"bcal\"><button type=\"button\" class=\"calbtn\" data-send=\"plan\">${SEND_ICON}Send plan</button>${saveB}${calB}</div>` : '';")
+      and "<span>arrive ~${when(arrive, last).slice(0, 2).filter(Boolean).join(' · ')}</span></div>` + (picks.length ? carAsk() : '') + body + cal + '</div>';" in _html,
       "the breaks card no longer offers Add to calendar")
 check(re.search(r"(?m)^  if \(b\) addToCalendar\(b\.dataset\.cal === 'all' \? null : \+b\.dataset\.cal\);", _html) is not None
       and re.search(r"(?m)^  if \(NATIVE\) \{ native\('calendar', \{ mode: onlyId == null \? 'trip' : 'stop', name: C\.name, ics, events: C\.events \}\); return; \}", _html) is not None

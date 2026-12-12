@@ -85,7 +85,7 @@ const READ = `(() => {
       rows.push({ kind: 'gap', clock: b.querySelector('.bm').firstChild.textContent.trim(),
         len: +(b.querySelector('.bt b').textContent.match(/for (\\d+) mi/) || [])[1], from: +(b.querySelector('.bm small').textContent.match(/mile (\\d+)/) || [])[1] });
     } else if (b.matches('.brk[data-brk]')) {
-      const line = b.querySelector('.bt span').textContent;
+      const line = b.querySelector('.bt .bf').textContent;
       const seg = line.split(' · ').find(x => / \\d+ min$/.test(x)) || '';
       rows.push({ kind: 'stop', clock: b.querySelector('.bm').firstChild.textContent.trim(), label: b.querySelector('.bm i').textContent,
         mile: +(b.querySelector('.bm small').textContent.match(/mile (\\d+)/) || [])[1], id: +b.dataset.brk,

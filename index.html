@@ -606,6 +606,8 @@ html.native .splash-mark svg{width:96px;height:96px}
   color:var(--dim2);padding:8px 10px 5px}
 #sugg button{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border-radius:10px;
   font-size:var(--fs-body);font-weight:600;color:var(--txt);text-align:left;min-height:42px}
+#sugg .sg-h .sg-clr{display:inline;width:auto;min-height:0;padding:6px 8px;margin:-6px 0 -6px 4px;font-size:var(--fs-2xs);font-weight:600;letter-spacing:0;text-transform:none;color:var(--accent)}
+#sugg i.sv{color:var(--accent)}#sugg i.sv .ui-i{fill:currentColor}
 #sugg button.cur{background:var(--surface2)}
 /* Hover only on devices that hover: on touch a tapped row kept its highlight after you came
    back to it (UI-12). */
@@ -827,6 +829,23 @@ html.native .splash-mark svg{width:96px;height:96px}
 .brk .bt b{font-size:var(--fs-body);font-weight:700}
 .brk .bt>span{font-size:var(--fs-s);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brk .bt .wm{color:var(--chew);font-weight:700}   /* the walk in the food colour, as on the stop card's places (UI-78) */
+.brk .bt>.bp{display:flex;align-items:baseline;gap:0 7px;color:var(--txt)}
+.brk .bp b{flex:0 0 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.brk .bp small{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:var(--fs-xs);font-weight:500;color:var(--dim)}
+html.bigtext .brk .bp{flex-wrap:wrap}
+/* "Lunch near you": the breaks card's rows, with the place as the headline. */
+.mealnow .bh{display:flex;align-items:center;justify-content:space-between;margin-bottom:0}
+.mealnow .bh .mnx{width:44px;height:36px;margin:-6px -12px -6px 0;color:var(--dim);font-size:var(--fs-l)}
+.brk .bp small.wm{color:var(--chew);font-weight:700;flex-shrink:0}
+.mealnow .bp b{flex:0 1 auto;min-width:0}
+@media(max-width:359px){.mealnow .mnw{display:none}}
+/* "Driving a Tesla?" on a plan made for no car in particular. */
+.carask{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 6px;padding:8px 4px 8px 12px;border-radius:12px;background:var(--surface2);font-size:var(--fs-s);color:var(--txt)}
+.carask b{font-weight:600;flex:1 1 auto}
+.carask button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--txt);font-size:var(--fs-s);font-weight:600}
+.carask .cax{border:0;background:none;color:var(--dim);font-size:var(--fs-l);padding:0;min-width:36px}
+@media(pointer:coarse){.carask button{min-height:44px}.carask .cax{min-width:44px}}
+.calbtn.on .ui-i{fill:currentColor}
 .brk .bt>.bs{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:1px}   /* the stop's signals at that clock (.sig) */
 @media(pointer:coarse){.brk{padding:12px 0}}
 .row .idx.mi span{font-size:var(--fs-2xs);font-weight:600;opacity:.88}
@@ -1087,6 +1106,9 @@ small.xh{font-style:normal;font-size:var(--fs-2xs);font-weight:700;letter-spacin
 /* Two by two at every width: four in a row ran 29 px past the card's padding (8 px past its
    edge) from 441 px up, and 84 px at 441 px. */
 .heroex{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 14px}
+.heroex.mine{display:flex;flex-wrap:wrap}
+.heroex.mine small{flex:1 1 100%}
+.heroex.mine button{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .heroex[hidden]{display:none}
 .heroex small{grid-column:1/-1;font-size:var(--fs-xs);font-weight:600;color:var(--dim2)}
 .heroex button{min-height:38px;padding:0 12px;border-radius:100px;border:1px solid var(--line);background:var(--surface);
@@ -2161,6 +2183,23 @@ function compat(s) {
   // CCS<->NACS interoperate via adapter; CHAdeMO (4) is native-only
   if (carBit !== 4 && (s.conn & 1 || s.conn & 2)) return 'adapter';
   return null;
+}
+/* The plan and the car (2026-12-11). With a car set: a stop it cannot plug into at all is never
+   suggested, one that needs an adapter (a Superchargers-only plug for a CCS car, a CCS-only site
+   for a Tesla) comes behind one that fits as it is, and the power is the plug's the car would
+   use. With no car set nothing changes: every plug is as good as another. */
+const plugRank = s => !carInfo() || compat(s) === 'native' ? 0 : 1;
+const planKw = s => kwFor(s, carInfo() ? carInfo()[2] : 0);
+// Network names short enough for the plan's place line.
+const NET_SHORT = { 'Tesla Supercharger': 'Tesla', 'Non-networked': 'No network', 'Rivian Adventure': 'Rivian', 'Evolv Charging': 'Evolv' };
+const netShort = s => NET_SHORT[s.net] || s.net;
+/* The one thing to know about the plug on a plan row: your car needs an adapter there. */
+function plugSig(s) {
+  if (!carInfo() || compat(s) !== 'adapter') return null;
+  const gate = isTesla(s) && !(s.conn & 1);
+  return { kind: 'plug', n: 1, tag: 'adapter needed', why: gate
+    ? 'This Supercharger has only Tesla plugs: you need an adapter, and the site must allow other EVs. Check the Tesla app before you go.'
+    : 'Your car needs an adapter for the plugs here.' };
 }
 function chargeMin(s) {
   const c = carInfo(); if (!c) return null;
@@ -3417,7 +3456,7 @@ function renderList(vis) {
     ? `<div class="planrow"><button type="button" class="prgo" id="planRowGo"><svg class="ui-i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="18.5" r="2.2"/><circle cx="17.5" cy="5.5" r="2.2"/><path d="M8.7 18.5H13a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h4.3"/></svg><span><b>Going somewhere?</b> Plan a drive with meal stops</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button type="button" class="prx" id="planRowX" aria-label="Hide: plan a drive">×</button></div>` : '';
   /* The width the place chips have on a row, read once, before this render writes anything. */
   const chipRoom = Math.max(200, ($('list').clientWidth || 352) - 32 - (showIdx ? 60 : 56));
-  $('list').innerHTML = pr + (bc || gapNote()) + head + rows.map((s, i) => {
+  $('list').innerHTML = pr + (bc || gapNote() || mealCard(vis)) + head + rows.map((s, i) => {
     const m = MATCH[s.id] || {};
     const ent = Object.entries(m);
     const picked = k => active.has(k) || (anyCat && inCat(k, anyCat));
@@ -3499,7 +3538,9 @@ function renderList(vis) {
     if (!s || !mk[s.id]) return;
     // "Breakfast · Wendy's 4 min" opened a card that led with Panda Express and hid Wendy's in "+14".
     popupLead = b.dataset.k ? { id: s.id, k: b.dataset.k } : null;
-    track('break-pick'); flyToStop(s, e.detail === 0);
+    if (!route) track('meal-near', 'open');
+    else track('break-pick');
+    flyToStop(s, e.detail === 0);
   });
   const ls = $('leaveSel');
   /* render() rebuilds the list, select included: put focus back on the new one, or keyboard and
@@ -3507,14 +3548,14 @@ function renderList(vis) {
   if (ls) ls.onchange = () => {
     leavePick = ls.value === '' ? 'now' : ls.value === 'm' ? 'm' : +ls.value; track('break-leave', ls.value || 'now');
     if (typeof leavePick !== 'number') leaveDay = null;          // now, or the coming morning: no other day
-    render(); syncUrl();
+    noteDrive(); render(); syncUrl();
     const n = $('leaveSel'); if (n) n.focus({ preventScroll: true });
   };
   const ds = $('leaveDaySel');
   if (ds) ds.onchange = () => {
     const vis = lastPlan && lastPlan.first;
     pickDay(ds.value, vis || null); track('break-day', ds.selectedIndex > 1 ? 'later' : ds.value ? 'tomorrow' : 'today');
-    render(); syncUrl();
+    noteDrive(); render(); syncUrl();
     const n = $('leaveDaySel'); if (n) n.focus({ preventScroll: true });
   };
   $('list').querySelectorAll('.row').forEach(r => {
@@ -6768,12 +6809,15 @@ function placeSugg() {
    "chain", "brand", "place" and "route" were how the data is fetched; the icon and the section
    header already tell a drive, a chain and a place apart. Only a live lookup says something
    the user can use: it searches around where they are. */
+const CLOCK_ICON = '<svg class="ui-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
 const SUGG_TAG = { live: 'near you' };
 function showSugg() {
   const raw = $('placeIn').value.trim(), el = $('sugg');
   let html;
   if (!raw) {
-    html = SUGGESTIONS.map(s => s.h
+    const mine = drivesShown(5);
+    html = (mine.length ? `<div class="sg-h">Your drives${mine.some(d => !d.star) ? '<button type="button" class="sg-clr" data-cleardrives="1">Clear recent</button>' : ''}</div>` +
+      mine.map(d => { const sub = driveSub(d); return `<button type="button" role="option" data-q="${esc(driveName(d))}" data-drive="${drives.indexOf(d)}"><i${d.star ? ' class="sv"' : ''}>${d.star ? STAR_ICON : CLOCK_ICON}</i>${esc(driveName(d))}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`; }).join('') : '') + SUGGESTIONS.map(s => s.h
       ? `<div class="sg-h">${esc(s.h)}</div>`
       : `<button type="button" role="option" data-q="${esc(s.q)}"><i>${s.i}</i>${esc(s.q.charAt(0).toUpperCase() + s.q.slice(1))}${SUGG_TAG[s.note] ? `<small>${SUGG_TAG[s.note]}</small>` : ''}</button>`).join('');
   } else {
@@ -6795,6 +6839,11 @@ function hideSugg() {
   $('sugg').hidden = true; suggIdx = -1; $('placeIn').removeAttribute('aria-activedescendant');
   $('placeIn').setAttribute('aria-expanded', 'false');
 }
+// A drive of yours opens as it was planned; anything else runs as typed.
+function pickSugg(b) {
+  if (b.dataset.drive === undefined) return runSugg(b.dataset.q, b.dataset.hold);
+  hideSugg(); $('placeIn').blur(); openDrive(drives[+b.dataset.drive]);
+}
 function runSugg(q, hold) {
   const i = $('placeIn');
   if (hold) {                       // half-typed trip: fill it in and keep typing
@@ -6804,7 +6853,8 @@ function runSugg(q, hold) {
   i.value = q;
   i.dispatchEvent(new Event('input', { bubbles: true }));
   i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-  track('suggestion', q);
+  // The example itself; a place or chain found while typing is a search, and searches are never sent.
+  track('suggestion', SUGGESTIONS.some(x => x.q === q) ? q : 'typed');
 }
 /* Registered before the search handler so Enter picks the highlighted example rather than
    submitting an empty query. */
@@ -6830,7 +6880,7 @@ $('placeIn').addEventListener('keydown', e => {
   }
   if (e.key === 'Enter' && suggIdx >= 0 && opts[suggIdx]) {
     e.preventDefault(); e.stopImmediatePropagation();   // don't also run the empty-input search
-    runSugg(opts[suggIdx].dataset.q, opts[suggIdx].dataset.hold);
+    pickSugg(opts[suggIdx]);
   }
 }, true);
 $('placeIn').addEventListener('focus', showSugg);
@@ -6839,8 +6889,11 @@ $('placeIn').addEventListener('focus', () => map.closePopup());
 $('placeIn').addEventListener('input', showSugg);
 // pointerdown, not click: blur fires first and would hide the panel before the click lands
 $('sugg').addEventListener('pointerdown', e => {
+  if (e.target.closest('[data-cleardrives]')) {
+    e.preventDefault(); drives = drives.filter(d => d.star); saveDrives(); showSugg(); return;
+  }
   const b = e.target.closest('[data-q]'); if (!b) return;
-  e.preventDefault(); runSugg(b.dataset.q, b.dataset.hold);
+  e.preventDefault(); pickSugg(b);
 });
 $('placeIn').addEventListener('blur', () => setTimeout(hideSugg, 120));
 addEventListener('resize', () => { if (suggOpen()) placeSugg(); });
@@ -7122,6 +7175,10 @@ async function runRoute(opts) {
     noteRouteFrom(); clearCenter();
     // A drive the user asked for just now: keyboard and VoiceOver land on its plan (renderList).
     if (opts.focus) planFocusUntil = Date.now() + 2500;
+    const ends = { f: $('fromIn').value.trim(), t: $('toIn').value.trim() };
+    if (LATLON.test(ends.f) && routeFromMe) ends.f = 'me';
+    driveNow = LATLON.test(ends.f) || LATLON.test(ends.t) ? null : ends;
+    noteDrive();          // before the plan is drawn, so its Save button knows the drive
     applyCorridor(trip.v, trip.mi, trip.hr);
     /* applyCorridor drops any live POI matches, because they were computed for a circle
        that no longer applies. Re-run them against the route we just drew. */
@@ -7138,6 +7195,58 @@ async function runRoute(opts) {
   finally { $('goBtn').disabled = false; }
 }
 $('goBtn').onclick = () => runRoute({ focus: true });
+/* Your drives (2026-12-11): the last five planned, and the ones you saved, on this device only.
+   Written when a drive has actually been drawn, with the names the map resolved. A start taken
+   from your location is kept as "me", never its coordinates; a dropped pin has no name worth
+   listing and is left out. A day still to come is kept with its leaving time. */
+const DRIVES_MAX = 5, SAVED_DRIVES_MAX = 20;
+let drives = readJSON('cc_drives', [], Array.isArray).filter(d => d && typeof d.f === 'string' && typeof d.t === 'string' && d.f && d.t);
+let driveNow = null;
+const driveKey = d => (d.f + '|' + d.t).toLowerCase();
+const driveName = d => (d.f === 'me' ? 'Your location' : shortCity(d.f)) + ' → ' + shortCity(d.t);
+const driveSaved = () => !!(driveNow && drives.some(d => d.star && driveKey(d) === driveKey(driveNow)));
+const driveAhead = d => !!d.day && dnOfIso(d.day) >= todayDn(null);
+function saveDrives() {
+  let n = 0, k = 0;
+  drives = drives.filter(d => d.star ? k++ < SAVED_DRIVES_MAX : n++ < DRIVES_MAX);
+  try { localStorage.setItem('cc_drives', JSON.stringify(drives)); } catch (e) {}
+}
+function noteDrive() {
+  if (!driveNow) return;
+  const was = drives.find(d => driveKey(d) === driveKey(driveNow)), d = { f: driveNow.f, t: driveNow.t };
+  if (was && was.star) d.star = 1;
+  if (leaveDay && typeof leavePick === 'number') { d.day = leaveDay; d.min = leavePick; }
+  drives = [d].concat(drives.filter(x => x !== was));
+  saveDrives();
+}
+// Saved ones first, then the most recent.
+const drivesShown = n => drives.filter(d => d.star).concat(drives.filter(d => !d.star)).slice(0, n);
+function driveSub(d) {
+  if (!driveAhead(d)) return d.star ? 'saved' : '';
+  return dayLabel(dnOfIso(d.day)) + (typeof d.min === 'number' ? ', ' + clockLabel(d.min) : '');
+}
+function openDrive(d) {
+  if (!d) return;
+  track('drive-again', d.star ? 'saved' : 'recent');
+  if (driveAhead(d)) { leaveDay = d.day; leavePick = typeof d.min === 'number' ? d.min : MORNING; }
+  else { leaveDay = null; leavePick = null; }      // its day has passed: the usual default
+  if (d.f === 'me' && !lastMe) {                    // where you are is not known yet: ask for the start
+    showHero(); $('heroTo').value = d.t; setTimeout(() => $('heroFrom').focus({ preventScroll: true }), 60);
+    return;
+  }
+  hideHero(); startDrive(d.f === 'me' ? '' : d.f, d.t);
+}
+document.addEventListener('click', e => {
+  if (!(e.target.closest && e.target.closest('[data-savedrive]')) || !driveNow) return;
+  const d = drives.find(x => driveKey(x) === driveKey(driveNow));
+  if (!d) return;
+  if (d.star) delete d.star; else d.star = 1;
+  saveDrives(); track('save-drive');
+  if (d.star) askReview();          // keeping a plan: it did its job
+  toast(d.star ? 'Drive saved. Find it in the search box' : 'Removed from saved drives');
+  render();
+  const b = document.querySelector('[data-savedrive]'); if (b) b.focus({ preventScroll: true });
+});
 function clearRouteErr() {
   $('routeInfo').classList.remove('err');
   for (const id of ['fromIn', 'toIn']) { $(id).removeAttribute('aria-invalid'); $(id).closest('.rfield').classList.remove('bad'); }
@@ -7472,6 +7581,7 @@ function lateFoods(s) {
 }
 const hasFood = s => Object.keys(MATCH[s.id] || {}).some(k => BRANDS[k] && BRANDS[k].cat === 'food');
 const SIG_ICON = {
+  plug: '<svg class="ui-i" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v4"/></svg>',
   shut: '<svg class="ui-i" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg>',
   wc: '<svg class="ui-i" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.5" r="2"/><path d="M12 8v7M8.5 10.5h7M12 15l-3 6M12 15l3 6"/></svg>',
   kids: '<svg class="ui-i" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21 7 4h10l4 17M10 4v9M14 4v9M9 13h6"/></svg>',
@@ -7599,7 +7709,7 @@ function brkBits(s, k, ms) {
 }
 /* The plan's line, in the same component and words as the rows (the calendar keeps brkBits). */
 function brkSigs(s, k, ms) {
-  const min = localAt(ms, tzOf(s)).min, out = [];
+  const min = localAt(ms, tzOf(s)).min, out = [plugSig(s)].filter(Boolean);
   /* First, on the signal line that wraps: at the end of the food line it was the part cut off
      ("Wendy's 9 min · across…", UI-62). */
   if (k && acrossHwy(s, k)) out.push({ kind: 'xh', n: 1, tag: 'across hwy', why: XH_WHY });
@@ -7627,7 +7737,7 @@ let pickMemo = null;
 function breakPicksOnce(vis) {
   let h = vis.length;
   for (const s of vis) h = (h * 31 + s.id) | 0;
-  const key = [h, String(leavePick), leaveDay, chainSig(), Math.floor(Date.now() / 60000)].join('|');
+  const key = [h, String(leavePick), leaveDay, car, chainSig(), Math.floor(Date.now() / 60000)].join('|');
   if (pickMemo && pickMemo.route === route && pickMemo.key === key) return pickMemo.picks;
   const picks = breakPicks(vis);
   pickMemo = { route, key, picks };
@@ -7639,7 +7749,7 @@ function breakPicks(vis) {
   if (!first) return [];
   const perMin = route.hr * 60 / Math.max(1, route.mi);     // minutes of driving per mile
   const drive = route.hr * 60, t0 = departMs(first);
-  const cands = vis.filter(s => s.lvl !== 2 && route.mileAt.has(s.id));
+  const cands = vis.filter(s => s.lvl !== 2 && route.mileAt.has(s.id) && (!carInfo() || compat(s)));
   // A meal you leave within an hour of (or after) is one you had before setting off.
   const start = localAt(t0, tzOf(first)), had = new Set();
   for (const meal of MEALS) if (start.min > meal.at - 60) had.add(start.day + meal.name);
@@ -7674,8 +7784,8 @@ function breakPicks(vis) {
         if (!k) continue;
         // Near the hour, then a short walk, then power in 50 kW steps (150 vs 175 kW should not
         // beat 20 minutes closer to noon), then closer still, then the shorter walk.
-        const sc = [off > 75 ? 2 : off > 45 ? 1 : 0, farWalk(s, k, w) ? 1 : 0, (s.kw || 0) < 100 ? 1 : 0,
-                    -Math.floor(Math.min(s.kw || 0, 350) / 50), Math.round(off / 15), w];
+        const sc = [off > 75 ? 2 : off > 45 ? 1 : 0, farWalk(s, k, w) ? 1 : 0, planKw(s) < 100 ? 1 : 0, plugRank(s),
+                    -Math.floor(Math.min(planKw(s), 350) / 50), Math.round(off / 15), w];
         const key = at.day + meal.name, cur = best.get(key);
         if (!cur || lexLess(sc, cur.sc)) best.set(key, { s, walk: w, k, meal: meal.name, sc, key, mi, ms });
       }
@@ -7718,8 +7828,8 @@ function breakPicks(vis) {
          each count as 10 more minutes of driving (a 5-minute walk on this side does not: Hammond
          kept its 120 kW Ford over a 62 kW dealer). */
       const far = farWalk(s, k, w) ? 1 : 0, xh = s.xh && s.xh.indexOf(k) >= 0 ? 1 : 0, d = Math.abs(mi - target);
-      const slow = (s.kw || 0) < 100 ? 1 : 0, off = d > span ? d + (xh + slow) * 10 / perMin : 0;
-      const sc = [off, shut, slow, far, -Math.min(s.kw || 0, 350), -Math.min(s.stalls || 0, 40), s.h24 ? 0 : 1, w];
+      const slow = planKw(s) < 100 ? 1 : 0, off = d > span ? d + (xh + slow) * 10 / perMin : 0;
+      const sc = [off, shut, slow, far, plugRank(s), -Math.min(planKw(s), 350), -Math.min(s.stalls || 0, 40), s.h24 ? 0 : 1, w];
       if (!pick || lexLess(sc, pickScore)) { pick = { s, walk: w, k, meal: null, mi, ms }; pickScore = sc; }
     }
     if (pick) { picks.push(pick); last = pick.mi; extra += DWELL_BREAK; }
@@ -7728,6 +7838,47 @@ function breakPicks(vis) {
   }
   return picks;
 }
+/* Meals near you, now (2026-12-11). Located around a meal, the list's answer was the nearest 200
+   chargers with a pharmacy first; someone hungry wants three. Up to three stops within 10 miles,
+   each a different chain that serves that meal a short walk away on the charger's side of the
+   road, from 50 kW, usable by your car and inside the filters that are on. Chains that usually
+   close today are out; whether one is open this minute is the stop card's business, so the card
+   does not claim it. The full list stays as it was, underneath. */
+const MEAL_NEAR_MI = 10;
+const mealHideKey = (meal, at) => at.dn + meal.name;
+function mealNear(vis) {
+  if (!center || center.kind !== 'me' || route || cat !== 'all' || chainQuery() || livePoiKey || CAR) return null;
+  const near = [];
+  for (const s of vis) if (s.lvl !== 2 && s.kw) { const d = hav(center.lat, center.lon, s.lat, s.lon) / MI; if (d <= MEAL_NEAR_MI) near.push([s, d]); }
+  if (!near.length) return null;
+  const at = localAt(Date.now(), tzOf(near[0][0])), meal = MEALS.find(m => at.min >= m.at - 90 && at.min <= m.at + 120);
+  if (!meal || localStorage.getItem('cc_mealhide') === mealHideKey(meal, at)) return null;
+  const all = [];
+  for (const [s, d] of near) {
+    if (planKw(s) < 50 || (carInfo() && !compat(s))) continue;
+    const m = MATCH[s.id] || {}, [k, w] = nearestOf(s, mealKeys(m, meal.name).filter(x => BUNDLED_KEYS.has(x) && !closedWhy(x, at)), m);
+    if (!k || farWalk(s, k, w)) continue;
+    all.push({ s, k, w, d, sc: [plugRank(s), planKw(s) < 100 ? 1 : 0, Math.floor(d / 2), w, d] });
+  }
+  all.sort((a, b) => lexLess(a.sc, b.sc) ? -1 : 1);
+  const picks = [], had = new Set();
+  for (const p of all) if (!had.has(p.k) && picks.length < 3) { had.add(p.k); picks.push(p); }
+  if (picks.length < 2) return null;
+  return { meal, at, picks: picks.sort((a, b) => a.d - b.d) };
+}
+function mealCard(vis) {
+  const M = mealNear(vis); if (!M) return '';
+  return `<div class="breaks mealnow"><h2 class="bh">${M.meal.name} near you <button type="button" class="mnx" data-mealhide="${esc(mealHideKey(M.meal, M.at))}" aria-label="Hide ${M.meal.name.toLowerCase()} near you">×</button></h2>` +
+    M.picks.map(({ s, k, w, d }) => `<button type="button" class="brk" data-brk="${s.id}" data-k="${esc(k)}">
+        <span class="bm">${d < 0.1 ? '<0.1' : d.toFixed(1)} mi<small>away</small></span>
+        <span class="bt"><span class="bp"><b>${bemo(k)} ${bname(k)}</b><small class="wm">${walkMin(w)} min<span class="mnw"> walk</span></small></span><span class="bf">${planKw(s)} kW · ${esc(netShort(s))} · ${esc(s.city)}</span>${brkSigs(s, k, Date.now())}</span>
+        <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>`).join('') + '</div>';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-mealhide]'); if (!b) return;
+  localStorage.setItem('cc_mealhide', b.dataset.mealhide); track('meal-near', 'hide'); render();
+});
 /* The route list, short. LA -> Las Vegas listed all 250 stops in driving order, opening on ten
    "mile 0" rows in the city you are leaving, under a plan of two breaks. It shows the best stop
    in each stretch of about half an hour of driving instead (10 miles at least), ranked like the
@@ -7744,9 +7895,9 @@ function bestPerStretch(vis) {
   const best = new Map();
   for (const s of vis) {
     if (!route.mileAt.has(s.id)) continue;
-    const b = Math.floor(route.mileAt.get(s.id) / span), m = MATCH[s.id] || {}, kw = kwFor(s, F.plug) || 0;
+    const b = Math.floor(route.mileAt.get(s.id) / span), m = MATCH[s.id] || {}, kw = (F.plug ? kwFor(s, F.plug) : planKw(s)) || 0;
     const [k, w] = nearestOf(s, chainQuery() ? chainKeysOn(m) : foodKeys(m), m);
-    const sc = [s.lvl === 2 ? 1 : 0, k ? 0 : 1, kw < 100 ? 1 : 0, farWalk(s, k, w) ? 1 : 0,
+    const sc = [s.lvl === 2 ? 1 : 0, k ? 0 : 1, kw < 100 ? 1 : 0, farWalk(s, k, w) ? 1 : 0, plugRank(s),
                 -Math.floor(Math.min(kw, 350) / 50), -Math.min(s.stalls || 0, 40), s.h24 ? 0 : 1, w];
     const cur = best.get(b);
     if (!cur || lexLess(sc, cur.sc)) best.set(b, { s, sc });
@@ -7756,12 +7907,32 @@ function bestPerStretch(vis) {
   const label = span > STRETCH_MIN / perMin + 0.5 ? `Best stop every ~${Math.round(span)} mi` : `Best stop every ~${STRETCH_MIN} min of driving`;
   return { rows: out, label };
 }
+/* The car changes which stops a plan should use, so ask when there is a plan to change: one row,
+   until it is answered, closed, or a car is set. "Yes" and "No" pick the list's generic
+   cars; the car tag above the list opens the exact models. */
+const ANY_TESLA = 'Other Tesla/NACS EV', ANY_CCS = 'Other CCS EV';
+function carAsk() {
+  if (carInfo() || localStorage.getItem('cc_carask') === '0') return '';
+  return `<div class="carask" role="group" aria-label="Your car"><b>Driving a Tesla?</b><button type="button" data-ca="${ANY_TESLA}">Yes</button><button type="button" data-ca="${ANY_CCS}">No</button><button type="button" class="cax" data-ca="" aria-label="Hide this question">×</button></div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-ca]'); if (!b) return;
+  const pick = b.dataset.ca;
+  localStorage.setItem('cc_carask', '0'); track('car-ask', pick ? 'answer' : 'hide');
+  if (pick && CARS[pick]) {
+    car = pick; localStorage.setItem('cc_car', car); renderCarBar();
+    toast(pick === ANY_TESLA ? 'Planned for a Tesla' : 'Planned for CCS. Tap your car to pick the model');
+  }
+  planFocusUntil = Date.now() + 1500;   // the row is gone: focus goes to the plan's heading
+  render();
+});
 /* The breaks card's plan, kept for the stop card: when you reach a stop on it, with the
    leaving time and the time at the stops before. */
 let lastPlan = null;
 /* Add to calendar is offered wherever a file or the shell can take it: not in a car's browser
    (it cannot open a calendar file), and in the iOS app only from a shell that knows the
    message (bridge version 2; a shell without it would drop the tap). */
+const STAR_ICON = '<svg class="ui-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg>';
 const SEND_ICON = '<svg class="ui-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M5 12.5v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
 const CAL_ICON = '<svg class="ui-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>';
 function calOk() { return !CAR && (!NATIVE || !!(window.__ccNative && window.__ccNative.version >= 2)); }
@@ -7827,7 +7998,7 @@ function breaksCard(vis) {
   const rows = picks.map(({ s, walk, k, meal, ms, mi }) => ({ mi, ms, s, html: c =>
     `<button type="button" class="brk${meal ? ' meal' : ''}" data-brk="${s.id}"${k ? ` data-k="${esc(k)}"` : ''}>
         <span class="bm">${c}<i>${meal || 'Break'}</i><small>mile ${mi}</small></span>
-        <span class="bt"><b>${esc(s.city)}, ${s.st}</b><span>${s.kw ? s.kw + ' kW · ' : ''}${k ? bemo(k) + ' ' + bname(k) + ' <span class="nw wm">' + walkMin(walk) + ' min</span>' : ''}</span>${brkSigs(s, k, ms)}</span>
+        <span class="bt"><span class="bp"><b>${esc(s.city)}, ${s.st}</b><small>${esc(netShort(s))}</small></span><span class="bf">${planKw(s) ? planKw(s) + ' kW · ' : ''}${k ? bemo(k) + ' ' + bname(k) + ' <span class="nw wm">' + walkMin(walk) + ' min</span>' : ''}</span>${brkSigs(s, k, ms)}</span>
         <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
       </button>` }));
   if (gap) {
@@ -7838,7 +8009,7 @@ function breaksCard(vis) {
     for (const s of vis) if (route.mileAt.has(s.id) && route.mileAt.get(s.id) <= gap.from && route.mileAt.get(s.id) > route.mileAt.get(at.id)) at = s;
     rows.push({ mi: gap.from + 0.5, ms: t0 + (gap.from * perMi * 60 + extra) * 60000, s: at, html: c =>
       `<div class="brk gap" role="note"><span class="bm">${c}<small>mile ${gap.from}</small></span>
-        <span class="bt"><b>No ${F.plug ? PLUG_NAME[F.plug] + ' ' : ''}fast charger for ${gap.len} mi</b><span>${gap.to === gap.end ? 'to the end' : 'to mile ' + gap.to} · none within ${corridorMi}\u00a0mi</span></span>
+        <span class="bt"><b>No ${gapPlug() ? PLUG_NAME[gapPlug()] + ' ' : ''}fast charger for ${gap.len} mi</b><span>${gap.to === gap.end ? 'to the end' : 'to mile ' + gap.to} · none within ${corridorMi}\u00a0mi</span></span>
       </div>` });
     rows.sort((x, y) => x.mi - y.mi);
   }
@@ -7854,7 +8025,9 @@ function breaksCard(vis) {
      while the calendar had a labelled button; side by side, the same weight. */
   const calB = picks.length && calOk() ? `<button type="button" class="calbtn" data-cal="all"
       aria-label="Add the ${picks.length === 1 ? 'stop' : picks.length + ' stops'} on this plan to your calendar">${CAL_ICON}<span>Add${picks.length === 1 ? ' the stop' : `<span class="cw"> ${picks.length} stops</span>`} to calendar</span></button>` : '';
-  const cal = picks.length ? `<div class="bcal"><button type="button" class="calbtn" data-send="plan">${SEND_ICON}Send plan</button>${calB}</div>` : '';
+  const kept = driveSaved();
+  const saveB = driveNow ? `<button type="button" class="calbtn${kept ? ' on' : ''}" data-savedrive="1" aria-pressed="${kept}" aria-label="Save this drive">${STAR_ICON}${kept ? 'Saved' : 'Save'}</button>` : '';
+  const cal = picks.length ? `<div class="bcal"><button type="button" class="calbtn" data-send="plan">${SEND_ICON}Send plan</button>${saveB}${calB}</div>` : '';
   /* A chain you asked for that is shut on the day you leave (Chick-fil-A on a Sunday) leaves the
      plan empty: say why, rather than an empty card. */
   const shutNote = (() => {
@@ -7864,18 +8037,20 @@ function breaksCard(vis) {
   })();
   return `<div class="breaks"><h2 class="bh">${picks.length ? 'Suggested breaks' : 'Your drive'}${sub ? ` <small>${sub}</small>` : ''}</h2>${shutNote}
     <div class="bleave"><span class="bl"><label for="leaveDaySel">Leaving</label> <select id="leaveDaySel" aria-label="Leaving day">${dayOptions(first, leaveOf(first))}</select><select id="leaveSel" aria-label="Leaving time">${opts}</select></span>
-      <span>arrive ~${when(arrive, last).slice(0, 2).filter(Boolean).join(' · ')}</span></div>` + body + cal + '</div>';
+      <span>arrive ~${when(arrive, last).slice(0, 2).filter(Boolean).join(' · ')}</span></div>` + (picks.length ? carAsk() : '') + body + cal + '</div>';
 }
 
 /* The longest stretch of the route with no fast charger you could use (any network, the
    plug filter respected; chain filters ignored, since a charger is a charger when you need
    one). Geography, not a charging plan: it says where the gap is, never when to charge. */
+// The plug the gap is counted for: the filter's, else CHAdeMO for a car nothing else fits.
+const gapPlug = () => F.plug || (carInfo() && carInfo()[2] === 4 ? 4 : 0);
 function chargerGap() {
   if (!route || !route.mileAt) return null;
   const ms = [];
   for (const [id, m] of route.mileAt) {
     const s = byId[id];
-    if (s && s.lvl !== 2 && (!F.plug || (s.conn & F.plug))) ms.push(m);
+    if (s && s.lvl !== 2 && (!gapPlug() || (s.conn & gapPlug()))) ms.push(m);
   }
   ms.sort((a, b) => a - b);
   const end = Math.round(route.mi);
@@ -7889,7 +8064,7 @@ function gapNote() {
   if (!g) return '';
   const end = g.end, where = g.from === 0 ? `from the start to mile ${g.to}`
     : g.to === end ? `from mile ${g.from} to the end` : `between mile ${g.from} and mile ${g.to}`;
-  return `<div class="gapnote">Longest stretch with no ${F.plug ? PLUG_NAME[F.plug] + ' ' : ''}fast charger within ${corridorMi}\u00a0mi: <b>${g.len} mi</b>, ${where}.</div>`;
+  return `<div class="gapnote">Longest stretch with no ${gapPlug() ? PLUG_NAME[gapPlug()] + ' ' : ''}fast charger within ${corridorMi}\u00a0mi: <b>${g.len} mi</b>, ${where}.</div>`;
 }
 
 /* The folded route card: trip, numbers, Edit, and the x that clears it. Shown whenever a
@@ -8340,7 +8515,7 @@ function syncHeroFrom() {
   const me = !!lastMe, f = $('heroFrom');
   f.placeholder = me ? 'Your location' : 'City or address';
   f.closest('.hf').classList.toggle('me', me);
-  $('heroEx').hidden = me;
+  $('heroEx').hidden = me && !drives.length;   // your own drives stay; the examples are for a start we do not know
 }
 function showHero() {
   buildHero();
@@ -8358,7 +8533,12 @@ function showHero() {
   day.dataset.def = day.value;
   sel.onchange = () => { if (sel.value === '' || sel.value === 'm') day.value = ''; };
   day.onchange = () => { if (day.value && (sel.value === '' || sel.value === 'm')) sel.value = String(MORNING); };
-  $('heroEx').innerHTML = '<small>Or try a drive</small>' + HERO_TRIPS.map(([a, b, name], i) =>
+  const mine = drivesShown(4);
+  $('heroEx').classList.toggle('mine', !!mine.length);
+  if (mine.length) {
+    $('heroEx').innerHTML = '<small>Your drives</small>' + mine.map((d, i) => `<button type="button" data-mine="${i}">${esc(driveName(d))}</button>`).join('');
+    $('heroEx').querySelectorAll('[data-mine]').forEach(b => b.onclick = () => openDrive(mine[+b.dataset.mine]));
+  } else $('heroEx').innerHTML = '<small>Or try a drive</small>' + HERO_TRIPS.map(([a, b, name], i) =>
     `<button type="button" data-ex="${i}" aria-label="Plan ${esc(a)} to ${esc(b)}">${esc(name)}</button>`).join('');
   $('heroEx').querySelectorAll('[data-ex]').forEach(b => b.onclick = () => {
     const [a, c] = HERO_TRIPS[+b.dataset.ex]; heroPlan(a, c, 'example'); });
@@ -8374,6 +8554,10 @@ function heroPlan(f, t, how) {
   const hd = $('heroDay');
   if (hd.value !== hd.dataset.def) pickDay(hd.value, null);
   hideHero(); track('hero-plan', how);
+  startDrive(f, t);
+}
+// Fill the route form and run it; an empty start is where you are (lastMe known).
+function startDrive(f, t) {
   $('fromIn').value = f || `${lastMe.lat.toFixed(3)}, ${lastMe.lon.toFixed(3)}`;
   routeFromMe = !f;
   $('toIn').value = t;
@@ -8704,7 +8888,7 @@ if (matchMedia('(display-mode: standalone)').matches || q.get('src') === 'pwa') 
 if (!navigator.onLine) track('offline-use');
 
 /* The shell this page belongs to: sw.js's VERSION (verify.py keeps the two equal). */
-const SW_VER = 'cc-v64';
+const SW_VER = 'cc-v66';
 if ('serviceWorker' in navigator && q.get('nosw') !== '1' && !NATIVE) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').then(reg => {

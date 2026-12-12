@@ -377,7 +377,7 @@ const READ = `(() => {
       for (const b of card.children) {
         if (b.matches('.bday')) { day = /^Next day/.test(b.textContent) ? 2 : +(b.textContent.match(/^Day (\\d+)/) || [])[1]; continue; }
         if (!b.matches('.brk[data-brk]')) continue;
-        const line = b.querySelector('.bt span').textContent;
+        const line = b.querySelector('.bt .bf').textContent;
         // "350 kW · 🍔 Wendy's 4 min": the part ending in "min", without its emoji
         const seg = line.split(' · ').find(x => / \\d+ min$/.test(x)) || '';
         const chain = seg.replace(/^\\S+ /, '').replace(/ \\d+ min$/, '');

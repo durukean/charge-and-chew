@@ -172,13 +172,13 @@ const CASES = [
     [2500, FULL, () => ''],
     [700, `[...document.querySelectorAll('.brk[data-brk]')].map(b => ({ one: new Set([...b.querySelector('.bm').childNodes].filter(n => n.textContent.trim())
         .map(n => { const r = document.createRange(); r.selectNodeContents(n); const x = r.getClientRects()[0]; return x ? Math.round(x.bottom) : 0; })).size <= 1 || ${t} > 200,
-      bm: Math.round(b.querySelector('.bm').getBoundingClientRect().height), food: (s => s.scrollWidth <= s.clientWidth + 1)(b.querySelector('.bt>span')) }))`,
+      bm: Math.round(b.querySelector('.bm').getBoundingClientRect().height), food: (s => s.scrollWidth <= s.clientWidth + 1)(b.querySelector('.bt .bf')) }))`,
       v => v.length && v.every(r => r.food && r.bm < 4 * 15 * t / 100) ? '' : `breaks ${JSON.stringify(v)}`]]]),
   // UI-62: "across hwy" on the signal line (it was the part cut off the food line); no stray bar.
   ['across hwy on the signal line', { theme: 'dark', at: '2026-12-10T18:00:00-07:00', tz: 'America/Denver', seed: DEN.seed, path: DEN.path }, [
     [2500, FULL, () => ''],
     [700, `[...document.querySelectorAll('.brk[data-brk]')].filter(b => /across hwy/.test(b.textContent)).map(b => ({
-      sig: !!b.querySelector('.bs .sig.xh'), food: /across/.test(b.querySelector('.bt>span').textContent),
+      sig: !!b.querySelector('.bs .sig.xh'), food: /across/.test(b.querySelector('.bt .bf').textContent),
       bar: getComputedStyle(b.querySelector('.bs .sig.xh')).borderLeftWidth }))`,
       v => v.length && v.every(r => r.sig && !r.food && r.bar === '0px') ? '' : `across-highway rows ${JSON.stringify(v)}`]]],
   // UI-69: the examples' tags in plain words.
