@@ -4,8 +4,8 @@ Everything App Store Connect asks for. 1.0.5 released 2026-10-19; 1.0.6 (build 3
 released 2026-10-20; 1.0.7 (build 36) released 2026-10-22; **1.0.8** (build 39, search audit
 fixes) approved 2026-10-26 and never released: it is folded into **1.1.0** (build 45, READY_FOR_SALE).
 **1.1.1** (build 46) released automatically after approval and was live 2026-11-28.
-**1.1.2** (build 47) is **live**, released 2026-11-29. **1.1.3** (build 48) carries the
-2026-12-08…12-11 web fixes and was submitted 2026-12-11 with MANUAL release. The old-design preview video is gone and still needs re-recording in
+**1.1.2** (build 47) is **live**, released 2026-11-29. **1.1.3** (build 48) was
+approved 2026-12-11 and never released: the user chose to fold it into **1.1.4** (build 49). The old-design preview video is gone and still needs re-recording in
 the new design.
 
 **Name** (30): `Charge & Chew: EV Stops`
@@ -14,7 +14,41 @@ the new design.
 
 ---
 
-## 1.1.3 (build 48, submitted 2026-12-11; release MANUAL)
+## 1.1.4 (build 49; release MANUAL)
+
+Everything in 1.1.3 (below, never released) plus the web work of 2026-12-11 evening: plans that fit
+the car, recent and saved drives, meals near you, the privacy fixes, and the largest-text fixes.
+No Swift change. Release is MANUAL: do not release until the user says "release".
+
+**Promotional text:** unchanged (the everyday line). **Keywords, screenshots, age rating:** unchanged.
+
+**What's New:**
+> • Plans that fit your car: every stop names its network, and stops that need an adapter say so.
+> • Your recent and saved drives are one tap away in the search box.
+> • Lunch near you: at meal times, up to three places to eat by a fast charger.
+> • Search understands states ("In-N-Out in Nevada"), short forms ("LA to LV") and dates ("LA to Vegas on Dec 24").
+> • More realistic charge times on 50–60 kW chargers.
+> • Said no to location? The app no longer asks you to open Settings every time it starts.
+> • Larger Text fits better, and iPad has a roomier layout.
+
+**Review notes** (complete, as sent):
+> Charge & Chew finds US DC fast chargers that have a restaurant or store within a short walk.
+>
+> No account, no login and no demo credentials are needed. Every feature works on first launch.
+>
+> WHAT IS NEW IN 1.1.4 — how to try it:
+> 1. On first launch the welcome card appears at once, while iOS asks for location. Tap Don't Allow: no further alert, now or on later launches. Everything except "near you" results works without location.
+> 2. Search:  LA to Las Vegas on Dec 24   — the plan is for December 24, with timed breaks, each naming its charging network.
+> 3. Answer "Driving a Tesla?" above the breaks: the plan is made again for that plug.
+> 4. Tap Save under the plan, clear the route, then tap the search box: the drive is listed under "Your drives". Drives are stored on the device only.
+> 5. With location allowed, around 12:30 pm the list starts with "Lunch near you".
+> 6. "Add to calendar" uses write-only EventKit access; declining offers Share File (.ics).
+>
+> Data comes from the US DOE/NREL Alternative Fuel Stations database and OpenStreetMap. Contact details are in the review information.
+
+---
+
+## 1.1.3 (build 48, approved 2026-12-11, never released: folded into 1.1.4)
 
 Everything on the web from 2026-12-08 to 2026-12-11 (batches D–G, the data clean-up, the
 analytics bot filter), plus two fixes found in the 1.1.3 simulator pass: a refused location no
