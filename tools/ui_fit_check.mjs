@@ -70,7 +70,7 @@ const US_FIT = `(() => { const m = window.__ccMap, mb = m.getContainer().getBoun
 /* The result marks as drawn (UI-67): every result still on the map (a full mark or a small dot),
    and how many pairs of full marks in view sit on top of each other (centres under 11 px apart). */
 const MARKS_FIT = `(() => { const m = window.__ccMap, sz = m.getSize(), all = [];
-  m.eachLayer(l => { if (l._sid && l.options && l.options.fillOpacity > .5 && l.options.radius >= 3) all.push(l); });
+  m.eachLayer(l => { if (l._sid && l.options && !l.options.hid && l.options.fillOpacity > .5 && l.options.radius >= 3) all.push(l); });
   const big = all.filter(l => l.options.radius > 4.5), pts = big.map(l => m.latLngToContainerPoint(l.getLatLng())).filter(p => p.x >= 0 && p.y >= 0 && p.x <= sz.x && p.y <= sz.y);
   let over = 0; for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) if (pts[i].distanceTo(pts[j]) < 11) over++;
   return { z: m.getZoom(), n: parseInt(document.getElementById('sheetTitle').textContent.replace(/,/g, '')), drawn: all.length, full: big.length, inView: pts.length, over }; })()`;

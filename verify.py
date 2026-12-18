@@ -356,9 +356,16 @@ check(re.search(r"if \(!p\.chains\.length && !p\.anyCat && q0\.chains && chainSi
 # Route stops lead with their mile marker along the drive, not a list index.
 check("const mileAt = new Map();" in _html and 'class="idx mi"' in _html,
       "route rows lost their mile markers")
+# Speed audit, 2026-12-18 (tools/map_check.mjs runs these; here so a revert is named).
+check("if (!this.options.hid) L.CircleMarker.prototype._updatePath.call(this);" in _html and "lastMarks.clustered = drawClusters(lastMarks.vis);" in _html
+      and "listRest(rows, firstN, rowHtml);" in _html and "typeof WeakRef === 'undefined'" in _html and "html.nogap .chiprow>*+*" in _html,
+      "the 2026-12-18 speed and old-browser work is undone (hidden marks, zoom re-render, list slices, html.nogap)")
+check("--budget 3600" in open(os.path.join(HERE, ".github", "workflows", "refresh-data.yml")).read()
+      and "strip_comments.js" in open(os.path.join(HERE, "publish.py")).read(),
+      "the refresh downloads without a time budget again, or the page ships with its developer comments")
 # A route says where its longest charger gap is (geography, never a charging plan).
 # On a drive with a breaks card the gap is a row in it, at its mile (2026-11-10); otherwise a note.
-check("$('list').innerHTML = pr + (bc || gapNote() || mealCard(vis)) + head + rows.map(" in _html and "function gapNote()" in _html
+check("$('list').innerHTML = pr + (bc || gapNote() || mealCard(vis)) + head + rows.slice(0, firstN).map(rowHtml)" in _html and "function gapNote()" in _html
       and "const gap = chargerGap();" in _html[_html.index("function breaksCard("):_html.index("function gapNote()")]
       and 'class="brk gap" role="note"' in _html,
       "route lists no longer flag the longest stretch without a fast charger")
