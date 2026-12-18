@@ -36,6 +36,8 @@ run "sw_test.mjs"        node sw_test.mjs
 run "offline_check.mjs"   node tools/offline_check.mjs
 # The plan for your car, and recent/saved drives, end to end, offline (~90 s).
 run "drives_check.mjs"    node tools/drives_check.mjs
+# Hidden chargers, zooming, the list that fills in behind the tap, old browsers (~20 s).
+run "map_check.mjs"       node tools/map_check.mjs
 run "analytics_check.mjs" node tools/analytics_check.mjs
 run "publish.py"         python3 publish.py
 rm -rf _site

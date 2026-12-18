@@ -5,7 +5,7 @@
       so without this a returning visitor refetches everything every 10 minutes.
    The shell cache is versioned; bump VERSION (and index.html's SW_VER) to roll out a new shell.
    The dataset and the map tiles are not: an app update must not throw either away.        */
-const VERSION = 'cc-v68';
+const VERSION = 'cc-v69';
 const SHELL = `${VERSION}-shell`;   // app shell (html/css/js/icons)
 /* NOT versioned. data.js is addressed by a hash of its content (?v=), so a new dataset is a new
    URL whatever this worker's version is. Versioning this cache threw the ~1 MB dataset away on
@@ -16,6 +16,9 @@ const NAV_TIMEOUT = 3500;           // ms a page never opened before waits befor
    you had been on every shell release. 'clearTiles' still empties it on demand. */
 const TILES = 'cc-tiles';
 const TILE_LIMIT = 400;
+/* Trimmed on every 20th new tile (and at the first after the worker starts): listing the whole
+   cache for each of the ~40 tiles of one pan was most of the worker's time (2026-12-18). */
+let tilePuts = 0;
 
 const SHELL_URLS = ['/', '/index.html', '/manifest.json', '/favicon.svg', '/icon-192.png',
                     '/vendor/leaflet.js', '/vendor/leaflet.css', '/assets/pages.css',
@@ -132,7 +135,7 @@ self.addEventListener('fetch', event => {
            crossOrigin, so a normal tile is a readable 'cors' response. */
         if (res && res.status === 200 && res.type !== 'opaque' && /^image\/(png|jpe?g|webp)\b/i.test(res.headers.get('content-type') || '')) {
           const buf = await res.clone().arrayBuffer();
-          if (buf.byteLength > 0) { c.put(request, res.clone()); trimCache(TILES, TILE_LIMIT); }
+          if (buf.byteLength > 0) { c.put(request, res.clone()); if (tilePuts++ % 20 === 0) trimCache(TILES, TILE_LIMIT); }
         }
         return res;
       } catch { return hit || Response.error(); }

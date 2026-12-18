@@ -59,11 +59,13 @@ jobs:
           # Whatever it leaves comes from the Geofabrik extracts of just the states those chargers
           # are in (osmium; one state on disk at a time). If both fail, verify.py warns above 1%
           # of chargers uncovered and fails only above 3%, so new chargers still ship.
+          # An hour of downloads at most, states with the most missing cells first, what is done
+          # kept: 19 states at once ran into the job's limit on 2026-12-14 and nothing shipped.
           if [ -f data/amenities.json ]; then
             OVERPASS_BUDGET_S=300 python3 data/fetch_amenities.py || echo "::warning::fetch_amenities failed; filling the rest from Geofabrik extracts"
             if ! python3 data/amenities_from_pbf.py --fill-missing --dry-run; then
               { sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool; } > /dev/null \
-                && python3 data/amenities_from_pbf.py --fill-missing --tmp "$RUNNER_TEMP" \
+                && python3 data/amenities_from_pbf.py --fill-missing --budget 3600 --tmp "$RUNNER_TEMP" \
                 || echo "::warning::amenities fallback (Geofabrik extracts) failed or left cells; using what data/amenities.json has"
               df -h "$RUNNER_TEMP" | tail -1
             fi

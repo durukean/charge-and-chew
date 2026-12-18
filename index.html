@@ -18,6 +18,10 @@ if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandl
    forces it for testing on a desktop. */
 if (/\bTesla\/|QtCarBrowser/.test(navigator.userAgent) || /[?&]car=1\b/.test(location.search))
   document.documentElement.classList.add('car');
+/* Browsers older than ~2021 ignore gap in a flex box, so chips, rows and buttons ran together.
+   WeakRef arrived in the same releases (Chrome 84, Safari 14.1), and asking for it costs no
+   layout; the spacing for them is at the end of the styles (html.nogap). ?nogap=1 tests it. */
+if (typeof WeakRef === 'undefined' || /[?&]nogap=1\b/.test(location.search)) document.documentElement.classList.add('nogap');
 /* Larger Text in the iOS app: the shell sets -webkit-text-size-adjust on <html>, then toggles
    html.bigtext. Icons size from that factor, kept here as --tsa: em does not follow
    text-size-adjust in every engine, and they stayed 12-16 px beside 30 px text (UI-86). */
@@ -1401,6 +1405,18 @@ html.car .pp-carnav{margin-top:10px;padding:12px 14px;border-radius:12px;backgro
 html.car .pp-carnav small{display:block;color:var(--dim);font-size:var(--fs-s);margin-bottom:4px}
 html.car .pp-carnav b{display:block;font-size:var(--fs-l);line-height:1.3}
 html.car .pp-carnav span{display:block;color:var(--dim);font-size:var(--fs-s);margin-top:3px}
+
+/* ═══ browsers without flex gap (html.nogap, set in the head) ═══ margins in its place */
+html.nogap .searchpill>*+*,html.nogap .chiprow>*+*,html.nogap .qf>*+*,html.nogap #chips>*+*,html.nogap #carBar>*+*,
+html.nogap .chip>*+*,html.nogap .planrow .prgo>*+*,html.nogap .sheethead>*+*,html.nogap .sortbtn>*+*,html.nogap .row .n>*+*,
+html.nogap .row .where>*+*,html.nogap .row .ch>*+*,html.nogap .rfield>*+*,html.nogap .rrow2>*+*,html.nogap #centerCard>*+*,
+html.nogap #centerCard .rad>*+*,html.nogap .pp-links>*+*,html.nogap .pp-net>*+*,html.nogap .pp-top>*+*,html.nogap .hf>*+*,
+html.nogap .hleave>*+*,html.nogap .pkfoot>*+*,html.nogap .ftog>*+*,html.nogap #legendToggle>*+*,html.nogap .calbtn>*+*,
+html.nogap .pp-nb>*+*,html.nogap .sig>*+*,html.nogap .pk .searchbox>*+*,html.nogap #legendList div>*+*,html.nogap #filtNetList div>*+*{margin-left:7px}
+html.nogap .row>*+*,html.nogap .brk>*+*,html.nogap .pp-chain>*+*,html.nogap .caritem>*+*,html.nogap #sugg button>*+*,html.nogap .bleave>*+*{margin-left:12px}
+html.nogap .row .sub>*,html.nogap .fbar>*,html.nogap .pp-near>*,html.nogap .pp-sum>*,html.nogap .pp-sig>*,html.nogap .pp-plugs>*,
+html.nogap .carask>*,html.nogap .bcal>*,html.nogap .brk .bs>*,html.nogap .brk .bp>*,html.nogap .chainlinks>*{margin:0 8px 5px 0}
+html.nogap .overlay-top>*+*,html.nogap .ftoggles>*+*{margin-top:8px}
 </style>
 <script>
 /* Car mode: apply the touch-screen rules unconditionally -- the car's browser does not
@@ -2529,9 +2545,17 @@ function netDot(s, cls) {
 /* A circle marker that also draws its network's mark: still one canvas for all ~14k
    chargers, nothing like the cost of a DOM icon per site. The mark is skipped when the dot
    is too small to carry it (ghosted, or hidden). */
-const MarkMarker = L.CircleMarker.extend({
+/* A hidden charger (options.hid) is neither painted nor tappable. It used to be drawn with
+   opacity 0 -- all ~14k of them, on every redraw of the national view -- and still took taps,
+   so a tap beside a result could open a stop the filters had hidden (audit 2026-12-18). */
+const StopMarker = L.CircleMarker.extend({
+  _updatePath() { if (!this.options.hid) L.CircleMarker.prototype._updatePath.call(this); },
+  _containsPoint(p) { return !this.options.hid && L.CircleMarker.prototype._containsPoint.call(this, p); }
+});
+const MarkMarker = StopMarker.extend({
   _updatePath() {
-    L.CircleMarker.prototype._updatePath.call(this);
+    if (this.options.hid) return;
+    StopMarker.prototype._updatePath.call(this);
     const r = this._renderer, mk = this.options.mark;
     if (!mk || !r._drawing || this._empty() || this._radius < 4.5) return;
     const ctx = r._ctx, p = this._point, rad = this._radius;
@@ -2551,7 +2575,7 @@ const MarkMarker = L.CircleMarker.extend({
 });
 function addMarker(s) {
   const opts = { renderer: canvas, radius: 3.5, weight: 1, color: '#8a8178', fillColor: '#8a8178', fillOpacity: .6 };
-  const m = (markOf(s) ? new MarkMarker([s.lat, s.lon], opts) : L.circleMarker([s.lat, s.lon], opts)).addTo(map);
+  const m = (markOf(s) ? new MarkMarker([s.lat, s.lon], opts) : new StopMarker([s.lat, s.lon], opts)).addTo(map);
   // registered BEFORE bindPopup so it runs before Leaflet's own click-to-open handler,
   // which is what makes the padding apply to map clicks as well as list taps
   m.on('click', () => popupPad(m));
@@ -3108,6 +3132,18 @@ function styleMarks() {
   const small = clustered ? new Set() : thinned(lastMarks.vis, filtering);
   const themeKey = (curDark ? 'd' : 'l') + (clustered ? 'C' : '');
   const full = new Set();
+  /* Set each changed marker's look directly, then repaint the canvas once. Leaflet's setStyle
+     plus setRadius grows the dirty rectangle three times per marker: 100 of the 148 ms this
+     function took on a chip tap (4x CPU, audit 2026-12-18). */
+  let changed = false;
+  const put = (m, o) => {
+    const p = m.options;
+    p.hid = !!o.hid; changed = true;
+    if (o.hid) return;
+    for (const k in o) p[k] = o[k];
+    m._radius = p.radius;
+    if (m._point) m._updateBounds();
+  };
   for (const s of SITES) {
     const m = mk[s.id];
     // skip markers whose appearance is unchanged — restyling all ~14.5k every keystroke
@@ -3119,29 +3155,37 @@ function styleMarks() {
     if (state === 'a' || state === 'b') full.add(s.id);
     if (m._k === key) continue;
     m._k = key;
-    if (state === 'h') { m.setStyle({ radius: 0, opacity: 0, fillOpacity: 0, mark: null }); continue; }
-    if (state === 'g') { m.setStyle({ radius: 2.6, weight: 0, fillColor: T.ghost, fillOpacity: .55, opacity: 1, mark: null }); continue; }
+    if (state === 'h') { put(m, { hid: true }); continue; }
+    if (state === 'g') { put(m, { radius: 2.6, weight: 0, fillColor: T.ghost, fillOpacity: .55, opacity: 1, mark: null }); continue; }
     if (state === 'as' || state === 'bs') {
-      m.setStyle({ radius: TOUCH ? 3.4 : 3, weight: 1, mark: null, color: T.hotStroke, fillColor: netCol(s),
+      put(m, { radius: TOUCH ? 3.4 : 3, weight: 1, mark: null, color: T.hotStroke, fillColor: netCol(s),
         fillOpacity: .9, opacity: .9 });
       continue;
     }
     if (s.lvl === 2) {
       // Level 2: a hollow ring in the network colour, smaller than a fast charger's dot,
       // so the two never read as the same thing.
-      m.setStyle({ radius: filtering ? 6 : 4.2, weight: filtering ? 2 : 1.5, color: netCol(s),
+      put(m, { radius: filtering ? 6 : 4.2, weight: filtering ? 2 : 1.5, color: netCol(s),
         fillColor: T.hotStroke, fillOpacity: .9, opacity: .95 });
       continue;
     }
     // Big enough to see what you are aiming at; the tap area is wider still (tolerance).
     // A disc carrying a mark is a little larger so the mark stays legible.
     const mark = markOf(s), tz = mark ? 1.8 : 0;
-    m.setStyle({ radius: (filtering ? 8 : TOUCH ? 6 : 5.2) + tz, weight: filtering ? 2 : 1.2, mark,
+    put(m, { radius: (filtering ? 8 : TOUCH ? 6 : 5.2) + tz, weight: filtering ? 2 : 1.2, mark,
       color: T.hotStroke, fillColor: netCol(s),
       fillOpacity: filtering || tz ? .97 : .78, opacity: filtering ? 1 : .9 });
   }
+  if (changed) repaintMarks();
   // Full marks above the dots, the list's first stop on top.
   if (filtering || small.size) for (let i = lastMarks.vis.length - 1; i >= 0; i--) if (full.has(lastMarks.vis[i].id)) mk[lastMarks.vis[i].id].bringToFront();
+}
+
+function repaintMarks() {
+  const b = canvas._bounds;
+  if (!b) return;   // not on the map yet: adding it paints everything
+  canvas._redrawBounds = L.bounds([b.min.x, b.min.y], [b.max.x, b.max.y]);
+  if (!canvas._redrawRequest) canvas._redrawRequest = L.Util.requestAnimFrame(canvas._redraw, canvas);
 }
 
 /* Zoomed out, ~13.7k individual dots are confetti rather than information — you cannot
@@ -3156,7 +3200,12 @@ function onZoomChanged() {
   const now = z <= CLUSTER_ZOOM;
   // only re-render when clustering turns on/off, or the grid resolution changes
   if (lastClusterZ === null || now !== (lastClusterZ <= CLUSTER_ZOOM) || (now && z !== lastClusterZ)) {
-    lastClusterZ = z; render();
+    lastClusterZ = z;
+    /* Only the map changes with the zoom. This used to be a whole render(): every fit that
+       crossed the cluster zoom rebuilt 300 list rows and the chips a second time. */
+    if (!lastMarks) { if (!booting) render(); return; }
+    lastMarks.clustered = drawClusters(lastMarks.vis);
+    styleMarks();
   } else { lastClusterZ = z; if (!now) styleMarks(); }
 }
 function drawClusters(vis) {
@@ -3458,7 +3507,11 @@ function renderList(vis) {
     ? `<div class="planrow"><button type="button" class="prgo" id="planRowGo"><svg class="ui-i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="18.5" r="2.2"/><circle cx="17.5" cy="5.5" r="2.2"/><path d="M8.7 18.5H13a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h4.3"/></svg><span><b>Going somewhere?</b> Plan a drive with meal stops</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button type="button" class="prx" id="planRowX" aria-label="Hide: plan a drive">×</button></div>` : '';
   /* The width the place chips have on a row, read once, before this render writes anything. */
   const chipRoom = Math.max(200, ($('list').clientWidth || 352) - 32 - (showIdx ? 60 : 56));
-  $('list').innerHTML = pr + (bc || gapNote() || mealCard(vis)) + head + rows.map((s, i) => {
+  /* The first ROWS_NOW rows with the tap, the rest in slices right after it (audit 2026-12-18):
+     300 rows at once were half the cost of every chip tap and search, for a screen that shows
+     three. All at once when the list is already scrolled down, so it cannot jump. */
+  const firstN = rows.length > ROWS_NOW + 20 && $('list').scrollTop < 400 ? ROWS_NOW : rows.length;
+  const rowHtml = (s, i) => {
     const m = MATCH[s.id] || {};
     const ent = Object.entries(m);
     const picked = k => active.has(k) || (anyCat && inCat(k, anyCat));
@@ -3514,9 +3567,11 @@ function renderList(vis) {
         <div class="where"><span class="wn">${showIdx ? netDot(s, 'netdot') : ''}${esc(s.net)} · ${esc(s.city)}, ${s.st}</span>${dist ? `<span class="wd">· ${dist}</span>` : ''}</div>
       </div>
     </div>`;
-  }).join('') + (col ? `<button type="button" class="listmore" id="routeAll">Show all ${vis.length.toLocaleString()} stops</button>`
+  };
+  $('list').innerHTML = pr + (bc || gapNote() || mealCard(vis)) + head + rows.slice(0, firstN).map(rowHtml).join('') + (col ? `<button type="button" class="listmore" id="routeAll">Show all ${vis.length.toLocaleString()} stops</button>`
     : vis.length > LIST_MAX
     ? `<div class="empty">Showing the first ${LIST_MAX} of ${vis.length.toLocaleString()}. Narrow the filter to see more.</div>` : '');
+  listRest(rows, firstN, rowHtml);
   if (route) setTimeout(focusPlan, 0);
   const pg = $('planRowGo');
   if (pg) {
@@ -3560,16 +3615,32 @@ function renderList(vis) {
     noteDrive(); render(); syncUrl();
     const n = $('leaveDaySel'); if (n) n.focus({ preventScroll: true });
   };
-  $('list').querySelectorAll('.row').forEach(r => {
-    r.onclick = e => {
-      if (e.target.dataset.star !== undefined) return;
-      flyToStop(byId[+r.dataset.id], e.detail === 0);   // detail 0: Enter/Space on the name button
-    };
-  });
-  $('list').querySelectorAll('[data-star]').forEach(b => b.onclick = e => {
-    e.stopPropagation(); toggleFav(+b.dataset.star);
-  });
 }
+const ROWS_NOW = 40;
+let listGen = 0;
+/* The rows after the first ones, a slice at a time, behind the last row on screen. A newer list
+   stops it. Same rows, same order: only when they are built differs. */
+function listRest(rows, from, html) {
+  const my = ++listGen;
+  let at = from;
+  const later = f => window.requestIdleCallback ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 50);
+  const step = () => {
+    if (my !== listGen || at >= rows.length) return;
+    const shown = $('list').querySelectorAll('.row'), last = shown[shown.length - 1];
+    if (!last) return;
+    last.insertAdjacentHTML('afterend', rows.slice(at, at + 65).map((s, n) => html(s, at + n)).join(''));
+    at += 65;
+    if (at < rows.length) later(step);
+  };
+  if (at < rows.length) later(step);
+}
+// One listener for every row and star, whenever the row was added.
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('[data-star]');
+  if (b) return toggleFav(+b.dataset.star);
+  const r = e.target.closest('.row');
+  if (r && byId[+r.dataset.id]) flyToStop(byId[+r.dataset.id], e.detail === 0);   // detail 0: Enter/Space on the name button
+});
 
 /* ───────── sheet ───────── */
 let sheetState = 'mid';   // where every phone start ends up; see the #sheet CSS
@@ -8890,7 +8961,7 @@ if (matchMedia('(display-mode: standalone)').matches || q.get('src') === 'pwa') 
 if (!navigator.onLine) track('offline-use');
 
 /* The shell this page belongs to: sw.js's VERSION (verify.py keeps the two equal). */
-const SW_VER = 'cc-v68';
+const SW_VER = 'cc-v69';
 if ('serviceWorker' in navigator && q.get('nosw') !== '1' && !NATIVE) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').then(reg => {

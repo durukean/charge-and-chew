@@ -178,7 +178,21 @@ def _md5(path):
     return h.hexdigest()
 
 
-def download(slug, dest, tries=3):
+class OutOfTime(Exception):
+    """--budget is spent."""
+
+
+def copy_until(r, f, deadline, chunk=1 << 22):
+    while True:
+        if deadline and time.time() > deadline:
+            raise OutOfTime()
+        b = r.read(chunk)
+        if not b:
+            return
+        f.write(b)
+
+
+def download(slug, dest, tries=3, deadline=None):
     """One Geofabrik state extract, checked against its published .md5. A file already there
     with the right checksum is used as it is (a local re-run downloads nothing)."""
     url = GEOFABRIK % slug
@@ -191,12 +205,15 @@ def download(slug, dest, tries=3):
                 return path
             t0 = time.time()
             with _get(url, timeout=120) as r, open(path + ".part", "wb") as f:
-                shutil.copyfileobj(r, f, 1 << 22)
+                copy_until(r, f, deadline)
             if _md5(path + ".part") != want:
                 raise OSError("checksum mismatch")
             os.replace(path + ".part", path)
             print("  %s: %d MB in %ds" % (slug, os.path.getsize(path) >> 20, time.time() - t0), flush=True)
             return path
+        except OutOfTime:
+            os.remove(path + ".part")
+            raise
         except OSError as e:     # URLError and HTTPError are OSErrors
             print("  %s: download attempt %d failed (%s)" % (slug, attempt, e), flush=True)
             try:
@@ -208,7 +225,7 @@ def download(slug, dest, tries=3):
     return None
 
 
-def fill_missing(chargers, cache_path, dl_dir=None, tmp_dir=None, keep_downloads=False, only=None):
+def fill_missing(chargers, cache_path, dl_dir=None, tmp_dir=None, keep_downloads=False, only=None, budget=None):
     """Fill the cells new chargers need from their states' Geofabrik extracts and merge them into
     the cache at cache_path. Returns True when every missing cell was filled."""
     cache = F.load(cache_path)
@@ -225,7 +242,11 @@ def fill_missing(chargers, cache_path, dl_dir=None, tmp_dir=None, keep_downloads
     if unknown:
         print("::warning::amenities: no Geofabrik extract for state %s (%d cells left out)" % (
             ", ".join(repr(u) for u in unknown), len(set().union(*(by_state[u] for u in unknown)))), flush=True)
-    states = sorted(st for st in by_state if st in STATES)
+    # Most cells first: with a budget the run stops part way, and a state left over gains cells
+    # until it leads. Monday 2026-12-14 needed 19 states, ~7 GB at ~1 MB/s, and hit the job's
+    # three-hour limit with nothing saved.
+    states = sorted((st for st in by_state if st in STATES), key=lambda st: (-len(by_state[st]), st))
+    deadline = time.time() + budget if budget else None
     print("amenities: %d missing cells in %d states (%s); filling from Geofabrik extracts" % (
         len(todo), len(states), " ".join(states)), flush=True)
     if not shutil.which("osmium"):
@@ -237,7 +258,14 @@ def fill_missing(chargers, cache_path, dl_dir=None, tmp_dir=None, keep_downloads
         filtered, done = [], set()
         for st in states:
             slug = STATES[st]
-            pbf = download(slug, dl)
+            try:
+                if deadline and time.time() > deadline:
+                    raise OutOfTime()
+                pbf = download(slug, dl, deadline=deadline)
+            except OutOfTime:
+                print("::warning::amenities: the %d s budget is spent; %s left for the next run" % (
+                    budget, " ".join(states[states.index(st):])), flush=True)
+                break
             if not pbf:
                 print("::warning::amenities: could not download the %s extract; its %d cells stay unfilled" % (
                     slug, len(by_state[st])), flush=True)
@@ -293,6 +321,8 @@ def main():
     ap.add_argument("--downloads", help="--fill-missing: where the state extracts go (default: --tmp)")
     ap.add_argument("--keep-downloads", action="store_true", help="--fill-missing: keep the state extracts")
     ap.add_argument("--states", help="--fill-missing: only these state codes, comma-separated (testing)")
+    ap.add_argument("--budget", type=int, metavar="S",
+                    help="--fill-missing: stop downloading after S seconds and keep what is done")
     ap.add_argument("--dry-run", action="store_true",
                     help="--fill-missing: only say what is missing; exit 1 if anything is (downloads nothing)")
     a = ap.parse_args()
@@ -305,7 +335,7 @@ def main():
         sys.exit(1 if cs else 0)
     if a.fill_missing:
         only = set(a.states.upper().split(",")) if a.states else None
-        sys.exit(0 if fill_missing(chargers, a.out, a.downloads, a.tmp, a.keep_downloads, only) else 1)
+        sys.exit(0 if fill_missing(chargers, a.out, a.downloads, a.tmp, a.keep_downloads, only, a.budget) else 1)
     if not a.pbf:
         ap.error("give an extract, or --fill-missing")
     if not shutil.which("osmium"):

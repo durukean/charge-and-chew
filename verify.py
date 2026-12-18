@@ -663,7 +663,7 @@ check("fetch_pois.py || true" not in _wf and "fetch_highways.py || true" not in 
 # first, on a time budget, then the cells it left from Geofabrik state extracts (no Overpass).
 check(re.search(r'OVERPASS_BUDGET_S=\d{2,3} python3 data/fetch_amenities\.py \|\| echo "::warning::fetch_amenities failed', _wf)
       and 'python3 data/amenities_from_pbf.py --fill-missing --dry-run' in _wf
-      and '&& python3 data/amenities_from_pbf.py --fill-missing --tmp "$RUNNER_TEMP"' in _wf and "osmium-tool" in _wf
+      and '&& python3 data/amenities_from_pbf.py --fill-missing --budget 3600 --tmp "$RUNNER_TEMP"' in _wf and "osmium-tool" in _wf
       and _wf.index("fetch_amenities.py") < _wf.index("--fill-missing") < _wf.index("python3 data/build_data.py")
       and os.path.exists(os.path.join(HERE, "data", "amenities.json")),
       "the refresh workflow no longer fills data/amenities.json before build_data.py (Overpass on a budget, then the extracts), or the cache is gone")
@@ -1903,7 +1903,7 @@ check(_live("if ((' ' + TRIP_PAGES + ' ').includes(' ' + sl + ' ') && sameAsTrip
 check(_live("const FIRST_RUN = (() => { for (let i = 0; i < localStorage.length; i++) if (/^cc_/.test(localStorage.key(i) || '')) return false; return true; })();")
       and _live("if (FIRST_RUN) localStorage.setItem('cc_planrow', '1');")
       and _live("const pr = planRowOn() && center && center.kind === 'me' && !route && !CAR")
-      and _live("$('list').innerHTML = pr + (bc || gapNote() || mealCard(vis)) + head + rows.map((s, i) => {")
+      and _live("$('list').innerHTML = pr + (bc || gapNote() || mealCard(vis)) + head + rows.slice(0, firstN).map(rowHtml).join('')")
       and _live("pg.onclick = () => { localStorage.setItem('cc_planrow', '0'); track('plan-row'); showHero();")
       and _live("$('planRowX').onclick = () => { localStorage.setItem('cc_planrow', '0'); track('plan-row', 'hide'); render(); };")
       and _live("if (route && planRowOn()) localStorage.setItem('cc_planrow', '0');"),

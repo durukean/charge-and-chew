@@ -1,0 +1,59 @@
+name: Checks
+
+# Every suite of check.sh, side by side, on a pushed work branch. The browser suites run on the
+# page as published (publish.py takes the developer comments out), so what is tested is what ships.
+on:
+  push:
+    branches: ['director/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python3 verify.py
+      - run: python3 publish.py | tee pub.log && ! grep -q '::warning::index.html' pub.log
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - python3 verify_search.py
+          - python3 verify_hours.py
+          - python3 verify_ui.py
+          - node tools/search_audit.mjs --quick
+          - node tools/trip_plan_check.mjs --quick
+          - node tools/corridor_check.mjs
+          - node tools/search_flow_check.mjs
+          - node tools/first_run_check.mjs
+          - node tools/ui_fit_check.mjs
+          - node sw_test.mjs
+          - node tools/offline_check.mjs
+          - node tools/drives_check.mjs
+          - node tools/map_check.mjs
+          - node tools/analytics_check.mjs
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Test the published page
+        run: python3 publish.py && cp _site/index.html index.html && rm -rf _site
+      - run: ${{ matrix.cmd }}

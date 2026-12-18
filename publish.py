@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 from urllib.parse import urlparse
 
@@ -37,6 +38,26 @@ def build():
     for d in DIRS:
         shutil.copytree(os.path.join(HERE, d), os.path.join(OUT, d),
                         ignore=shutil.ignore_patterns(".DS_Store", "*.py", "__pycache__"))
+    strip_comments()
+
+
+def strip_comments():
+    """The app page without developer comments (40% of its download). Checked by the tool: a
+    script whose syntax tree changed, or no Node, ships the original, said out loud."""
+    page = os.path.join(OUT, "index.html")
+    try:
+        r = subprocess.run(["node", "--expose-internals", os.path.join(HERE, "tools", "strip_comments.js"), page, page + ".tmp"],
+                           capture_output=True, text=True, timeout=120)
+        why = r.stderr.strip()[-300:] if r.returncode else ""
+    except (OSError, subprocess.TimeoutExpired) as e:
+        why = str(e)
+    if why or not os.path.exists(page + ".tmp"):
+        if os.path.exists(page + ".tmp"):
+            os.remove(page + ".tmp")
+        print("::warning::index.html published with its comments (bigger, works the same): %s" % why)
+        return
+    os.replace(page + ".tmp", page)
+    print("index.html without comments: " + r.stdout.strip())
 
 
 def resolve(page_rel, ref):
