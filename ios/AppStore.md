@@ -6,7 +6,7 @@ fixes) approved 2026-10-26 and never released: it is folded into **1.1.0** (buil
 **1.1.1** (build 46) released automatically after approval and was live 2026-11-28.
 **1.1.2** (build 47) is **live**, released 2026-11-29. **1.1.3** (build 48) was
 approved 2026-12-11 and never released: the user chose to fold it into **1.1.4** (build 49), submitted
-2026-12-12 and waiting for review (MANUAL release). The old-design preview video is gone and still needs re-recording in
+2026-12-12, approved and waiting for the user's "release" (seen 2026-12-18). The old-design preview video is gone and still needs re-recording in
 the new design.
 
 **Name** (30): `Charge & Chew: EV Stops`
