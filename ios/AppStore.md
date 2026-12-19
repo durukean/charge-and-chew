@@ -19,7 +19,9 @@ the new design.
 
 The 2026-12-18 speed work (site cc-v69): hidden chargers neither painted nor tappable, one canvas
 repaint per restyle, zooming keeps the list, the first 40 rows at once; plus the 2026-12-18 data.
-No Swift change. Release is MANUAL: do not release until the user says "release".
+No Swift change. Submitted 2026-12-19: version `67a29b71-bf8c-49ec-bc48-d9e2f5e158b3`, build
+`5e40ad66-744a-40a5-9faf-b0326e9a36f4`, reviewSubmission `60049a80-01bb-415a-bf46-2caee04b9424`.
+Release is MANUAL: do not release until the user says "release".
 
 **Promotional text, keywords, screenshots, age rating:** unchanged.
 

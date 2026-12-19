@@ -56,4 +56,8 @@ jobs:
           node-version: '24'
       - name: Test the published page
         run: python3 publish.py && cp _site/index.html index.html && rm -rf _site
+      # A cold runner's first Chrome start can take longer than the suites wait (15 s): twice in
+      # five runs a suite failed with "chrome did not start". Start it once here.
+      - name: Warm up Chrome
+        run: timeout 90 google-chrome --headless=new --user-data-dir="$RUNNER_TEMP/warm" --dump-dom about:blank > /dev/null 2>&1 || true
       - run: ${{ matrix.cmd }}
