@@ -196,11 +196,11 @@ const CASES = [
   ['placeholder at 320', { w: 320, h: 568, geo: DENIED, seed: `localStorage.setItem('cc_hero', '0');` }, [
     [1200, `document.getElementById('placeIn').placeholder`, v => v === 'Chain, place or trip' ? '' : `placeholder "${v}"`]]],
   // BUG-C09: two saved stops the refresh removed, one that exists.
-  ['saved stops that no longer exist', { geo: DENIED, seed: `localStorage.setItem('cc_hero', '0'); localStorage.setItem('cc_favs', '[251905,172043,375431]');` }, [
+  ['saved stops that no longer exist', { geo: DENIED, seed: `localStorage.setItem('cc_hero', '0'); localStorage.setItem('cc_favs', '[999000002,999000001,375431]');` }, [
     [1200, `(document.getElementById('savedChip').click(), 1)`, () => ''],
     [600, `({ badge: document.getElementById('favN').textContent, rows: document.querySelectorAll('#list .row').length, stored: JSON.parse(localStorage.getItem('cc_favs')).length })`,
       v => v.badge === '1' && v.rows === 1 && v.stored === 3 ? '' : `saved ${JSON.stringify(v)} (want badge 1, 1 row, all 3 ids still stored)`]]],
-  ['saved stops: none in this area', { geo: DENIED, path: '/?at=44.80,-68.77&nosw=1', seed: `localStorage.setItem('cc_hero', '0'); localStorage.setItem('cc_favs', '[251905,172043,375431]');` }, [
+  ['saved stops: none in this area', { geo: DENIED, path: '/?at=44.80,-68.77&nosw=1', seed: `localStorage.setItem('cc_hero', '0'); localStorage.setItem('cc_favs', '[999000002,999000001,375431]');` }, [
     [1500, `(document.getElementById('savedChip').click(), 1)`, () => ''],
     [600, `({ title: document.getElementById('sheetTitle').textContent, empty: (document.querySelector('#list .empty') || {}).textContent || '' })`,
       v => /^1 saved/.test(v.title) && /Your saved stop isn.t in this area/.test(v.empty) ? '' : `saved here ${JSON.stringify(v)}`]]],
