@@ -4,7 +4,7 @@ Everything App Store Connect asks for. 1.0.5 released 2026-10-19; 1.0.6 (build 3
 released 2026-10-20; 1.0.7 (build 36) released 2026-10-22; **1.0.8** (build 39, search audit
 fixes) approved 2026-10-26 and never released: it is folded into **1.1.0** (build 45, READY_FOR_SALE).
 **1.1.1** (build 46) released automatically after approval and was live 2026-11-28.
-**1.1.2** (build 47) is **live**, released 2026-11-29. **1.1.3** (build 48) was
+**1.1.2** (build 47) released 2026-11-29. **1.1.3** (build 48) was
 approved 2026-12-11 and never released: the user chose to fold it into **1.1.4** (build 49), submitted
 2026-12-12, approved, and **live**: released 2026-12-18. The old-design preview video is gone and still needs re-recording in
 the new design.
@@ -15,7 +15,37 @@ the new design.
 
 ---
 
-## 1.1.4 (build 49; release MANUAL)
+## 1.1.5 (build 50; release MANUAL)
+
+The 2026-12-18 speed work (site cc-v69): hidden chargers neither painted nor tappable, one canvas
+repaint per restyle, zooming keeps the list, the first 40 rows at once; plus the 2026-12-18 data.
+No Swift change. Release is MANUAL: do not release until the user says "release".
+
+**Promotional text, keywords, screenshots, age rating:** unchanged.
+
+**What's New:**
+> • Faster: tapping a chain, searching a city and planning a drive all respond more quickly.
+> • Chargers hidden by your filters no longer catch your taps on the map.
+> • Zooming the map keeps your place in the list.
+> • Updated charger data: more than 14,200 fast chargers across the US.
+
+**Review notes** (complete, as sent):
+> Charge & Chew finds US DC fast chargers that have a restaurant or store within a short walk.
+>
+> No account, no login and no demo credentials are needed. Every feature works on first launch.
+>
+> WHAT IS NEW IN 1.1.5 — how to try it:
+> 1. This is a speed and data update; there are no new screens and no new permissions.
+> 2. Search:  Denver   then tap a chain chip such as Starbucks: the list and the map update together.
+> 3. Pinch the map out and back in: the list below stays where it was.
+> 4. Search:  LA to Las Vegas   — the plan with timed breaks appears, each naming its charging network.
+> 5. Location is optional: after Don't Allow, everything except "near you" results works.
+>
+> Data comes from the US DOE/NREL Alternative Fuel Stations database and OpenStreetMap. Contact details are in the review information.
+
+---
+
+## 1.1.4 (build 49; released 2026-12-18)
 
 Everything in 1.1.3 (below, never released) plus the web work of 2026-12-11 evening: plans that fit
 the car, recent and saved drives, meals near you, the privacy fixes, and the largest-text fixes.
