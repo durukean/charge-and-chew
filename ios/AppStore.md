@@ -15,7 +15,7 @@ the new design.
 
 ---
 
-## 1.1.5 (build 50; release MANUAL)
+## 1.1.5 (build 50; released 2026-12-20)
 
 The 2026-12-18 speed work (site cc-v69): hidden chargers neither painted nor tappable, one canvas
 repaint per restyle, zooming keeps the list, the first 40 rows at once; plus the 2026-12-18 data.
